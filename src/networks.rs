@@ -33,6 +33,21 @@ pub fn gateway(group: &Group) -> Option<(Ipv4Addr, u8)> {
     (network.prefix <= 30).then(|| (Ipv4Addr::from(base + 1), network.prefix))
 }
 
+/// The first address in the network of a group a device can get: not the network, broadcast or router address, not in
+/// the DHCP pool and not taken. `None` without a subnet or a free address.
+#[must_use]
+pub fn free_address(group: &Group, taken: &BTreeSet<Ipv4Addr>) -> Option<Ipv4Addr> {
+    let (router, prefix) = gateway(group)?;
+    let base = u32::from(router).saturating_sub(1);
+    let broadcast = base | !u32::from(netmask(prefix));
+    let pool_start = base.saturating_add(POOL_START);
+    let pool = pool_start..pool_start.saturating_add(POOL_LIMIT);
+    (base.saturating_add(2)..broadcast)
+        .filter(|host| !pool.contains(host))
+        .map(Ipv4Addr::from)
+        .find(|ip| !taken.contains(ip))
+}
+
 /// The groups that can become networks of their own: every group but the LAN, in the order of the list.
 #[must_use]
 pub fn candidates(plan: &Plan) -> Vec<&Group> {

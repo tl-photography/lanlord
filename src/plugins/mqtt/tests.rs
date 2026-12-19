@@ -155,3 +155,61 @@ fn settings_are_checked() {
     let table: toml::Table = toml::from_str("host = \"a\"\nport = 1883\ntopic = \"home/#\"\n").unwrap();
     assert!(Mqtt::new("broker".to_owned(), table, data.path()).is_err());
 }
+
+#[test]
+fn a_long_payload_keeps_all_its_bytes() {
+    let payload = vec![b'x'; 70_000];
+    let publish = publish_packet("a/b", &payload);
+    assert_eq!(
+        publish.len(),
+        70_011,
+        "header, three length bytes and the whole body"
+    );
+    assert_eq!(
+        &publish[..4],
+        [0x32, 0xf7, 0xa2, 0x04],
+        "the remaining length uses three bytes"
+    );
+    assert_eq!(&publish[11..], &payload[..], "the payload is not cut off");
+}
+
+#[tokio::test]
+async fn a_missing_password_file_is_reported() {
+    let data = tempfile::tempdir().unwrap();
+    let (port, _) = fake_broker(0).await;
+    let error = mqtt(port, "user = \"me\"\npassword_file = \"gone\"\n", data.path())
+        .unwrap()
+        .notify(Notification::test())
+        .await
+        .unwrap_err();
+    assert!(error.contains("gone"), "{error}");
+}
+
+#[tokio::test]
+async fn a_plain_broker_is_not_talked_to_as_tls() {
+    let data = tempfile::tempdir().unwrap();
+    let error = mqtt(1883, "tls = true\n", data.path())
+        .unwrap()
+        .notify(Notification::test())
+        .await
+        .unwrap_err();
+    assert!(error.starts_with("broker: "), "{error}");
+}
+
+#[tokio::test]
+async fn a_broker_that_closes_is_reported() {
+    let data = tempfile::tempdir().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            drop(stream);
+        }
+    });
+    let error = mqtt(port, "", data.path())
+        .unwrap()
+        .notify(Notification::test())
+        .await
+        .unwrap_err();
+    assert!(error.starts_with("broker: "), "{error}");
+}

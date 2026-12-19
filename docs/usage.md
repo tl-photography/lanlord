@@ -71,6 +71,9 @@ file in the data directory with mode 0600, named on the Groups page. Two boxes c
 Every group can have a subnet on the Groups page. A device with a fixed address outside it gets a warning on its card
 and page; moving it to another group stays possible, so it is not refused.
 
+`auto` in the IP address field picks the first free address of the group's subnet when saving. It skips the router
+address, the DHCP pool (.100 to .249) and the fixed addresses of all devices.
+
 ## Settings
 
 The Settings page chooses what the device overview shows: MAC and IP addresses are both on by default (`[overview]`

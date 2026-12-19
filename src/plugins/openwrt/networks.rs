@@ -93,7 +93,7 @@ impl Section {
     }
 
     fn text(&self, key: &str) -> String {
-        self.get(key).map(Opt::text).unwrap_or_default()
+        self.get(key).map_or_default(Opt::text)
     }
 }
 
