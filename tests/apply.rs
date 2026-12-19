@@ -17,7 +17,7 @@ use tower::ServiceExt;
 const FINGERPRINT: &str =
     "00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF";
 
-/// Static leases of the fake router; `apply` commits the staged changes at once.
+/// Static leases of the fake router. `apply` commits the staged changes at once.
 #[derive(Default)]
 struct Uci {
     hosts: Map<String, Value>,

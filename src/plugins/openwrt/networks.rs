@@ -202,7 +202,7 @@ impl Change {
         }
     }
 
-    /// The change as `uci` commands; secrets are not shown.
+    /// The change as `uci` commands. Secrets are not shown.
     #[must_use]
     pub fn commands(&self) -> Vec<String> {
         let options = |config: &str, id: &str, options: &BTreeMap<String, Opt>| {
@@ -307,7 +307,7 @@ fn zone_of(current: &[Section], interface: &str) -> Option<String> {
         .map(|section| section.text("name"))
 }
 
-/// The interface, DHCP pool and firewall of a group on a router; `None` without a subnet.
+/// The interface, DHCP pool and firewall of a group on a router, `None` without a subnet.
 fn router_sections(
     group: &Group,
     base: &str,

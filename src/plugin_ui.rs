@@ -242,7 +242,7 @@ fn settings_table(plugin_type: &PluginType, form: &HashMap<String, String>) -> R
     Ok(table)
 }
 
-/// Adds a plugin instance; the form has `type`, `name` and the fields of the type.
+/// Adds a plugin instance. The form has `type`, `name` and the fields of the type.
 pub async fn create(State(state): State<AppState>, Form(form): Form<HashMap<String, String>>) -> Response {
     let kind = form.get("type").map_or("", |kind| kind.trim());
     let Some(plugin_type) = plugins::plugin_type(kind) else {
@@ -275,7 +275,7 @@ fn find<'a>(settings: &'a mut Settings, name: &str) -> Result<&'a mut toml::Tabl
         .ok_or_else(|| format!("No plugin named {name}"))
 }
 
-/// Changes the settings of a plugin instance and its name, if the form has a new one; its type stays.
+/// Changes the settings of a plugin instance and its name, if the form has a new one. Its type stays.
 pub async fn update(
     State(state): State<AppState>,
     Path(name): Path<String>,
@@ -310,7 +310,7 @@ pub async fn delete(State(state): State<AppState>, Path(name): Path<String>) -> 
     })
 }
 
-/// Enables or disables a plugin instance; an unchecked box sends no value.
+/// Enables or disables a plugin instance. An unchecked box sends no value.
 pub async fn toggle(
     State(state): State<AppState>,
     Path(name): Path<String>,
@@ -389,7 +389,7 @@ pub async fn test_notification(State(state): State<AppState>, Path(name): Path<S
     }
 }
 
-/// Asks every plugin at the same time, each with a time limit; the results are in the order of the plugins.
+/// Asks every plugin at the same time, each with a time limit. The results are in the order of the plugins.
 pub(crate) async fn observe_all(active: &[Arc<dyn Plugin>]) -> Vec<ObserveResult> {
     let mut tasks = tokio::task::JoinSet::new();
     for (index, plugin) in active.iter().cloned().enumerate() {
@@ -406,7 +406,7 @@ pub(crate) async fn observe_all(active: &[Arc<dyn Plugin>]) -> Vec<ObserveResult
 }
 
 /// Scans every enabled plugin at the same time, each with a time limit. Adds new devices and removes old guests, like
-/// the background scan; changes nothing in the network.
+/// the background scan. Changes nothing in the network.
 pub async fn scan(State(state): State<AppState>) -> Response {
     let active: Vec<Arc<dyn Plugin>> = match state.inner.plugins.read() {
         Ok(plugins) => plugins.clone(),

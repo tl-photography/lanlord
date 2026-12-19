@@ -19,7 +19,7 @@ pub struct Interface {
     pub mac: String,
     /// Group, decides the VLAN.
     pub group: String,
-    /// Fixed address; it gets a static lease unless `self_assigned`.
+    /// Fixed address. It gets a static lease unless `self_assigned`.
     pub ip: Option<Ipv4Addr>,
     /// The address is set on the device itself, so it gets no static lease.
     pub self_assigned: bool,
@@ -27,7 +27,7 @@ pub struct Interface {
     pub unreviewed: bool,
     /// Free text.
     pub note: String,
-    /// The device with several interfaces this one belongs to, for example `ThinkPad` for its dock, Wi-Fi and cable;
+    /// The device with several interfaces this one belongs to, for example `ThinkPad` for its dock, Wi-Fi and cable,
     /// empty for a device with one interface, which then has the same name.
     pub device: String,
 }
@@ -71,7 +71,7 @@ struct FileDevice {
     interfaces: Vec<FileInterface>,
 }
 
-/// A `[[device.interface]]`; without a group it is in the group of its device.
+/// A `[[device.interface]]`. Without a group it is in the group of its device.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileInterface {

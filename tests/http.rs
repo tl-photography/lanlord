@@ -25,7 +25,7 @@ mac = "00:00:00:00:00:01"
 group = "iot"
 "#;
 
-/// A data directory with the example settings and two devices; kept alive as long as the router.
+/// A data directory with the example settings and two devices, kept alive as long as the router.
 fn app() -> (TempDir, Router) {
     let data = tempfile::tempdir().unwrap();
     let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/groups.toml");

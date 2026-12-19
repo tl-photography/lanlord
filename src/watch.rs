@@ -27,7 +27,7 @@ pub(crate) struct WatchState {
     pub(crate) last: String,
 }
 
-/// Starts the task; it reads the interval from the settings before every scan, so changes need no restart.
+/// Starts the task. It reads the interval from the settings before every scan, so changes need no restart.
 pub fn spawn(state: AppState) {
     tokio::spawn(async move {
         let mut last_run: Option<Instant> = None;
@@ -73,7 +73,7 @@ fn check_drift(state: &AppState, name: &str, list: &str, steps: usize, digest: &
     true
 }
 
-/// Finds drift on the targets; restores it if that is switched on. Returns texts for the notifications.
+/// Finds drift on the targets. Restores it if that is switched on. Returns texts for the notifications.
 async fn drift(state: &AppState, active: &[Arc<dyn Plugin>], plan: &Plan, restore: bool) -> Vec<String> {
     let targets: Vec<Arc<dyn Plugin>> = active
         .iter()

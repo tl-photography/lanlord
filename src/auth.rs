@@ -32,7 +32,7 @@ const MAX_DELAY: Duration = Duration::from_secs(30);
 /// Paths that work without a login: the login itself, the health check and what the login page needs.
 const PUBLIC_PATHS: [&str; 5] = ["/login", "/healthz", "/style.css", "/favicon.svg", "/logo.svg"];
 
-/// Sessions and failed attempts, kept in memory; a restart logs everybody out.
+/// Sessions and failed attempts, kept in memory. A restart logs everybody out.
 #[derive(Default)]
 pub(crate) struct Sessions {
     tokens: Mutex<HashMap<String, Instant>>,
@@ -132,7 +132,7 @@ impl Sessions {
     }
 }
 
-/// Lets requests through that have a valid session or go to a public path; sends the rest to the login.
+/// Lets requests through that have a valid session or go to a public path. Sends the rest to the login.
 pub async fn require_login(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let path = request.uri().path();
     let public = PUBLIC_PATHS.contains(&path);

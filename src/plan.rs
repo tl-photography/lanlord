@@ -14,9 +14,9 @@ pub struct Plan {
     pub groups: Vec<Group>,
     /// What the plugins offer to the network.
     pub services: Vec<Service>,
-    /// The plugin whose DNS service all networks use; empty for the router.
+    /// The plugin whose DNS service all networks use, empty for the router.
     pub dns_service: String,
-    /// The plugin whose DHCP service keeps the static leases; empty for the router.
+    /// The plugin whose DHCP service keeps the static leases, empty for the router.
     pub dhcp_service: String,
 }
 
@@ -32,13 +32,13 @@ pub struct Service {
 }
 
 impl Plan {
-    /// The address of the chosen DNS service; `None` for the router.
+    /// The address of the chosen DNS service, `None` for the router.
     #[must_use]
     pub fn dns(&self) -> Option<Ipv4Addr> {
         self.offered("dns", &self.dns_service)
     }
 
-    /// The address of the chosen DHCP service; `None` for the router.
+    /// The address of the chosen DHCP service, `None` for the router.
     #[must_use]
     pub fn dhcp(&self) -> Option<Ipv4Addr> {
         self.offered("dhcp", &self.dhcp_service)

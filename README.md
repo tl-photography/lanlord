@@ -20,11 +20,11 @@ a rollback.
   laptop with Wi-Fi, dock and cable.
 - **Groups as networks:** each group is a VLAN with its own subnet, DHCP pool, firewall zone and optional Wi-Fi. A
   group reaches only the internet, unless it is opened to other groups or single ports.
-- **Scans:** new devices land in a default group, marked as new; differences such as other addresses, names or VLANs
+- **Scans:** new devices land in a default group, marked as new. Differences such as other addresses, names or VLANs
   are listed. A background scan can notify you.
 - **Apply with a preview:** every change is shown first, as the exact commands. OpenWrt changes are applied with
   rollback and confirmed only after reading them back.
-- **Plugins:** OpenWrt, Pi-hole, SNMP switches and DHCP lease files; notifications by webhook, ntfy, MQTT and email.
+- **Plugins:** OpenWrt, Pi-hole, SNMP switches and DHCP lease files. Notifications by webhook, ntfy, MQTT and email.
 - **History:** every change and every apply, with the values before and after.
 
 ## Quick start
@@ -118,5 +118,5 @@ Every release also has two SBOM files attached: the image (SPDX) and the Rust de
 ## License
 
 lanlord is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): free for personal use and other
-noncommercial purposes. Commercial use needs a separate commercial license from the author; ask through
+noncommercial purposes. Commercial use needs a separate commercial license from the author. Ask through
 [GitHub](https://github.com/tl-photography/lanlord/issues).

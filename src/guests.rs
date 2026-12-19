@@ -23,7 +23,7 @@ fn seen_path(state: &AppState) -> PathBuf {
     state.inner.history_path.with_file_name("last-seen")
 }
 
-/// Reads `<mac> <seconds>` lines; a line that does not fit is skipped.
+/// Reads `<mac> <seconds>` lines. A line that does not fit is skipped.
 fn read_seen(path: &Path) -> HashMap<String, u64> {
     std::fs::read_to_string(path)
         .unwrap_or_default()

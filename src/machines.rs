@@ -19,7 +19,7 @@ struct InterfaceRow {
     group: String,
 }
 
-/// A device that can be added as an interface; `machine` is where it is now.
+/// A device that can be added as an interface. `machine` is where it is now.
 struct AvailableDevice {
     name: String,
     machine: String,
@@ -104,7 +104,7 @@ pub struct RenameForm {
     new_name: String,
 }
 
-/// Renames a machine; its interfaces keep their names, leases and DNS names.
+/// Renames a machine. Its interfaces keep their names, leases and DNS names.
 pub async fn rename(
     State(state): State<AppState>,
     Path(name): Path<String>,
@@ -152,7 +152,7 @@ pub struct AddForm {
     device: String,
 }
 
-/// Adds an existing device as an interface; it keeps its name, lease and group.
+/// Adds an existing device as an interface. It keeps its name, lease and group.
 pub async fn add_interface(
     State(state): State<AppState>,
     Path(name): Path<String>,
@@ -188,7 +188,7 @@ pub async fn add_interface(
     }
 }
 
-/// Takes an interface out of its machine; it stays in the list as a device of its own.
+/// Takes an interface out of its machine. It stays in the list as a device of its own.
 pub async fn remove_interface(
     State(state): State<AppState>,
     Path((name, device)): Path<(String, String)>,

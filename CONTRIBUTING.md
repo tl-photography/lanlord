@@ -1,7 +1,7 @@
 # Contributing
 
 Issues and pull requests are welcome. For larger changes, open an issue first, so the idea can be discussed before
-the work starts. Each pull request should do one thing; small ones are reviewed faster.
+the work starts. Each pull request should do one thing. Small ones are reviewed faster.
 
 ## Development
 

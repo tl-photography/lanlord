@@ -7,8 +7,8 @@ the network follow it, from a web page, without playbooks or a laptop. The list 
 is. lanlord shows the difference and closes it when asked.
 
 Not in scope: traffic monitoring, custom firewall rules, presence, showing how devices are connected, IPv6 (the
-networks of groups get none; the IPv6 of an existing LAN stays as it is), several sites (each site has its own
-lanlord; the sites are joined with a site-to-site VPN). A later plugin may add views such as a device tree, without
+networks of groups get none, the IPv6 of an existing LAN stays as it is), several sites (each site has its own
+lanlord, the sites are joined with a site-to-site VPN). A later plugin may add views such as a device tree, without
 changing the model.
 
 ## Use cases
@@ -55,7 +55,7 @@ Rules:
 - Plugins never talk to each other. One offers a service to the core, the core passes it to the targets.
 - The core decides which libraries lanlord uses, to keep the attack surface small. Plugins use what the core offers:
   HTTP and TLS with a pinned certificate, SSH with a password login and a pinned host key. No plugin brings a library
-  of its own. A plugin may propose a new one in its own issue; it is checked before it is added.
+  of its own. A plugin may propose a new one in its own issue. It is checked before it is added.
 - A plugin can have several roles. The OpenWrt plugin is a source and a target.
 - The core sets the VLAN of an interface through its group. How that reaches the network is up to each target: the
   OpenWrt plugin by a port or the group's own Wi-Fi, an SNMP plugin by a switch port.

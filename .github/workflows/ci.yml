@@ -25,7 +25,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # Only the checks a change needs; releases and manual runs check everything.
+  # Only the checks a change needs. Releases and manual runs check everything.
   changes:
     name: Find the checks to run
     runs-on: ubuntu-latest
@@ -163,7 +163,7 @@ jobs:
         with:
           tool: clippy-sarif@0.8.0
 
-      # The lints again as SARIF for code scanning; the step above decides the result.
+      # The lints again as SARIF for code scanning. The step above decides the result.
       - name: Write the lints as SARIF
         if: always()
         run: cargo clippy --all-targets --locked --message-format=json | clippy-sarif > clippy.sarif
@@ -227,7 +227,7 @@ jobs:
           name: coverage-lcov
           path: lcov.info
 
-      # One comment per pull request, updated on every push; forks get no write token.
+      # One comment per pull request, updated on every push. Forks get no write token.
       - name: Comment the coverage on the pull request
         if: >-
           github.event_name == 'pull_request'
@@ -334,7 +334,7 @@ jobs:
           done
           exit 1
 
-      # Passive scan of the running web interface; accepted findings are in .zap/rules.tsv.
+      # Passive scan of the running web interface. Accepted findings are in .zap/rules.tsv.
       - name: Scan the web interface with ZAP
         if: needs.changes.outputs.web == 'true'
         uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25
@@ -366,7 +366,7 @@ jobs:
           severity: MEDIUM,HIGH,CRITICAL
           exit-code: '1'
 
-      # All findings for code scanning; the scans above decide the result.
+      # All findings for code scanning. The scans above decide the result.
       - name: Write the image findings as SARIF
         if: always()
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
