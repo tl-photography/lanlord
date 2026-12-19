@@ -270,3 +270,33 @@ fn a_port_with_one_known_device_carries_its_vlan() {
         assert_eq!(access, expected, "built {built:?}");
     }
 }
+
+#[test]
+fn free_addresses_skip_the_router_the_pool_and_taken_ones() {
+    let iot = group("iot", 20, "192.0.2.0/24");
+    let taken: BTreeSet<Ipv4Addr> = ["192.0.2.2", "192.0.2.3"]
+        .iter()
+        .map(|ip| ip.parse().unwrap())
+        .collect();
+    assert_eq!(free_address(&iot, &taken), Some(Ipv4Addr::new(192, 0, 2, 4)));
+    let below_pool: BTreeSet<Ipv4Addr> = (2..100).map(|host| Ipv4Addr::new(192, 0, 2, host)).collect();
+    assert_eq!(
+        free_address(&iot, &below_pool),
+        Some(Ipv4Addr::new(192, 0, 2, 250)),
+        "the pool .100 to .249 is skipped"
+    );
+    let full: BTreeSet<Ipv4Addr> = below_pool
+        .into_iter()
+        .chain((250..255).map(|host| Ipv4Addr::new(192, 0, 2, host)))
+        .collect();
+    assert_eq!(
+        free_address(&iot, &full),
+        None,
+        "the broadcast address is never offered"
+    );
+    assert_eq!(
+        free_address(&group("lan", 1, ""), &BTreeSet::new()),
+        None,
+        "no subnet, no address"
+    );
+}

@@ -1,5 +1,6 @@
 //! Adding and changing devices.
 
+use std::collections::BTreeSet;
 use std::net::Ipv4Addr;
 
 use askama::Template;
@@ -11,11 +12,14 @@ use serde::Deserialize;
 
 use crate::devices::{Error, Interface, normalize_mac};
 use crate::history;
+use crate::networks;
 use crate::plugins;
 use crate::{AppState, server_error};
 
 /// Longest note that is accepted.
 const MAX_NOTE: usize = 500;
+/// Address field value that picks the first free address of the group.
+const AUTO_ADDRESS: &str = "auto";
 
 /// The fields of the device form.
 #[derive(Debug, Default, Deserialize)]
@@ -56,11 +60,17 @@ impl DeviceForm {
         }
     }
 
+    /// `auto` in the address field: the first free address of the group, picked when saving.
+    fn wants_free_address(&self) -> bool {
+        self.ip.trim().eq_ignore_ascii_case(AUTO_ADDRESS)
+    }
+
     /// Checks the fields that the device list cannot check: MAC format, address and note length.
     fn to_device(&self) -> Result<Interface, String> {
         let mac = normalize_mac(&self.mac).ok_or_else(|| format!("Invalid MAC address: {}", self.mac))?;
         let ip = match self.ip.trim() {
             "" => None,
+            _ if self.wants_free_address() => None,
             text => Some(
                 text.parse::<Ipv4Addr>()
                     .map_err(|_| format!("Invalid IP address: {text}"))?,
@@ -381,7 +391,7 @@ fn save(state: &AppState, original: Option<&str>, form: DeviceForm) -> Response 
         "machine" => format!("/machines/{}", form.machine.trim()),
         _ => "/".to_owned(),
     };
-    let device = match form.to_device() {
+    let mut device = match form.to_device() {
         Ok(device) => device,
         Err(message) => return page(state, original, form, message),
     };
@@ -393,6 +403,25 @@ fn save(state: &AppState, original: Option<&str>, form: DeviceForm) -> Response 
         Ok(list) => list,
         Err(error) => return server_error(&error),
     };
+    if form.wants_free_address() {
+        let taken: BTreeSet<Ipv4Addr> = list
+            .interfaces
+            .iter()
+            .filter(|existing| Some(existing.name.as_str()) != original)
+            .filter_map(|existing| existing.ip)
+            .collect();
+        let free = state
+            .groups()
+            .groups
+            .iter()
+            .find(|group| group.name == device.group)
+            .and_then(|group| networks::free_address(group, &taken));
+        if free.is_none() {
+            let message = format!("No free address in group {}", device.group);
+            return page(state, original, form, message);
+        }
+        device.ip = free;
+    }
     let mut before = None;
     match original {
         Some(name) => match list.interfaces.iter_mut().find(|existing| existing.name == name) {
