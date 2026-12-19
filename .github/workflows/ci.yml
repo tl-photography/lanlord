@@ -270,7 +270,7 @@ jobs:
       # The full history, not only the pushed commits.
       - name: Run TruffleHog
         run: >-
-          docker run --rm -v "$PWD:/repo:ro" trufflesecurity/trufflehog:3.99.8
+          docker run --rm -v "$PWD:/repo:ro" trufflesecurity/trufflehog:3.100.1
           git file:///repo --results=verified,unknown --fail --no-update
 
   hooks:
