@@ -15,8 +15,10 @@ reasons behind the design are in [architecture.md](architecture.md).
   `lanlord.toml`.
 - Plugins report what they see. A scan adds every unknown device to the default group, marked as new, and lists
   differences: missing static leases, other addresses, names or VLANs. A device in the default group that no scan saw
-  for 30 days is removed. The last-seen dates are kept in `last-seen` in the data directory. A scan where a plugin
-  failed removes nobody.
+  for 30 days is removed. A group or a device can change that with "Missing after" and "Removed after", in days
+  without being seen. Empty keeps the default, 0 switches the stage off. A missing device keeps its address and gets a
+  Missing badge. It is back as soon as a scan sees it. The last-seen dates and missing marks are kept in `last-seen`
+  in the data directory. A scan where a plugin failed marks and removes nobody.
 - The Apply page shows what a router would change, as uci commands like LuCI. Nothing changes before the Apply
   button. lanlord applies with rollback and confirms only after reading the changes back. Otherwise the router
   undoes them after 30 seconds. The top bar shows how many changes are open. "Save and review changes" in the device

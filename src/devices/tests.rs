@@ -137,6 +137,57 @@ fn interfaces_are_nested_in_the_file_and_older_files_still_load() {
 }
 
 #[test]
+fn pruning_stages_round_trip_through_the_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("devices.toml");
+    fs::write(
+        &path,
+        "[[device]]\nname = \"tv\"\nmac = \"00:00:00:00:00:01\"\ngroup = \"lan\"\n\n\
+         missing_after_days = 10\nremove_after_days = 21\n",
+    )
+    .unwrap();
+    let list = DeviceList::load(&path, &groups()).unwrap();
+    assert_eq!(list.interfaces[0].missing_after_days, Some(10));
+    assert_eq!(list.interfaces[0].remove_after_days, Some(21));
+
+    list.save(&path, &groups()).unwrap();
+    assert_eq!(DeviceList::load(&path, &groups()).unwrap(), list);
+}
+
+#[test]
+fn every_interface_of_a_device_gets_its_pruning_stages() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("devices.toml");
+    fs::write(
+        &path,
+        "[[device]]\nname = \"ThinkPad\"\ngroup = \"lan\"\nmissing_after_days = 7\nremove_after_days = 21\n\n\
+         [[device.interface]]\nname = \"dock\"\nmac = \"00:00:00:00:00:01\"\n\n\
+         [[device.interface]]\nname = \"wifi\"\nmac = \"00:00:00:00:00:02\"\n",
+    )
+    .unwrap();
+    let list = DeviceList::load(&path, &groups()).unwrap();
+    assert_eq!(list.interfaces.len(), 2);
+    for interface in &list.interfaces {
+        assert_eq!(interface.missing_after_days, Some(7), "{}", interface.name);
+        assert_eq!(interface.remove_after_days, Some(21), "{}", interface.name);
+    }
+}
+
+#[test]
+fn a_device_without_pruning_stages_has_none() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("devices.toml");
+    fs::write(
+        &path,
+        "[[device]]\nname = \"tv\"\nmac = \"00:00:00:00:00:01\"\ngroup = \"lan\"\n",
+    )
+    .unwrap();
+    let list = DeviceList::load(&path, &groups()).unwrap();
+    assert_eq!(list.interfaces[0].missing_after_days, None);
+    assert_eq!(list.interfaces[0].remove_after_days, None);
+}
+
+#[test]
 fn a_device_needs_a_mac_or_interfaces() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("devices.toml");

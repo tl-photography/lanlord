@@ -20,6 +20,8 @@
   --interface-soft: #d1fae5;
   --new: #92400e;
   --new-soft: #fef3c7;
+  --missing: #475569;
+  --missing-soft: #e2e8f0;
   --topbar: #0f2a43;
   --topbar-text: #e6f1fb;
   --error: #b42318;
@@ -51,6 +53,8 @@
     --interface-soft: #0f3d2e;
     --new: #fcd34d;
     --new-soft: #3b2a0a;
+    --missing: #94a3b8;
+    --missing-soft: #1e293b;
     --topbar: #08131d;
     --topbar-text: #e6f1fb;
     --error: #ff8a80;
@@ -103,6 +107,7 @@ code { font-size: 0.9em; }
 .badge.linked { background: var(--linked-soft); color: var(--linked); }
 .badge.interface { background: var(--interface-soft); color: var(--interface); }
 .badge.new { background: var(--new-soft); color: var(--new); }
+.badge.missing { background: var(--missing-soft); color: var(--missing); }
 .badge.vlan { background: transparent; color: var(--muted); border: 1px solid var(--border); }
 .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
 .device-item {

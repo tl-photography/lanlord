@@ -30,6 +30,10 @@ pub struct Interface {
     /// The device with several interfaces this one belongs to, for example `ThinkPad` for its dock, Wi-Fi and cable,
     /// empty for a device with one interface, which then has the same name.
     pub device: String,
+    /// Overrides the group: days without being seen until shown as missing.
+    pub missing_after_days: Option<u32>,
+    /// Overrides the group: days without being seen until removed.
+    pub remove_after_days: Option<u32>,
 }
 
 /// All interfaces, in the order of the file. In the file, the interfaces of a device are nested under it.
@@ -67,6 +71,12 @@ struct FileDevice {
     unreviewed: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     note: String,
+    /// Days without being seen until shown as missing, 0 for never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    missing_after_days: Option<u32>,
+    /// Days without being seen until removed, 0 for never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    remove_after_days: Option<u32>,
     #[serde(default, rename = "interface", skip_serializing_if = "Vec::is_empty")]
     interfaces: Vec<FileInterface>,
 }
@@ -108,6 +118,8 @@ impl TryFrom<FileList> for DeviceList {
                     unreviewed: entry.unreviewed,
                     note: entry.note,
                     device: entry.machine,
+                    missing_after_days: entry.missing_after_days,
+                    remove_after_days: entry.remove_after_days,
                 });
                 continue;
             }
@@ -124,6 +136,8 @@ impl TryFrom<FileList> for DeviceList {
                     unreviewed: interface.unreviewed,
                     note: interface.note,
                     device: entry.name.clone(),
+                    missing_after_days: entry.missing_after_days,
+                    remove_after_days: entry.remove_after_days,
                 });
             }
         }
@@ -144,6 +158,8 @@ impl From<DeviceList> for FileList {
                     self_assigned: device.self_assigned,
                     unreviewed: device.unreviewed,
                     note: device.note,
+                    missing_after_days: device.missing_after_days,
+                    remove_after_days: device.remove_after_days,
                     ..FileDevice::default()
                 });
                 continue;
@@ -155,6 +171,8 @@ impl From<DeviceList> for FileList {
                 devices.push(FileDevice {
                     name: device.device.clone(),
                     group: device.group.clone(),
+                    missing_after_days: device.missing_after_days,
+                    remove_after_days: device.remove_after_days,
                     ..FileDevice::default()
                 });
                 devices.len() - 1

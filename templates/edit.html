@@ -30,6 +30,8 @@
   </label>
   <small>Only with an IP address. Both give the device its <code>.lan</code> name.</small>
   <label>Note <input name="note" value="{{ form.note }}" maxlength="500"></label>
+  <label>Missing after <input name="missing_after_days" value="{{ form.missing_after_days }}" inputmode="numeric" placeholder="days, empty for the group"></label>
+  <label>Removed after <input name="remove_after_days" value="{{ form.remove_after_days }}" inputmode="numeric" placeholder="days, empty for the group"></label>
   <input type="hidden" name="machine" value="{{ form.machine }}">
   <div class="actions">
     <button type="submit">Save</button>

@@ -18,6 +18,8 @@ fn group(name: &str, vlan: u16, subnet: &str, ssid: &str) -> Group {
         ssid_bands: Vec::new(),
         reachable_from: Vec::new(),
         reaches: Vec::new(),
+        missing_after_days: None,
+        remove_after_days: None,
     }
 }
 

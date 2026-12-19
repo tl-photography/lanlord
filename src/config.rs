@@ -39,6 +39,12 @@ pub struct Group {
     /// Single ports in other groups its devices may open, like `Server:1883/tcp`: a device name, a port and a protocol.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reaches: Vec<String>,
+    /// Days without being seen until its devices are shown as missing. 0 or not set for no missing stage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing_after_days: Option<u32>,
+    /// Days without being seen until its devices are removed. 0 for never, not set for 30 in the default group only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remove_after_days: Option<u32>,
 }
 
 /// One port a group may reach on a device in another group.
@@ -165,7 +171,7 @@ impl Config {
         self.groups.iter().map(|group| group.name.clone()).collect()
     }
 
-    /// Checks names, VLANs and the default group.
+    /// Checks names, VLANs, the pruning stages and the default group.
     ///
     /// # Errors
     ///
@@ -217,6 +223,14 @@ impl Config {
                 return Err(Error::Invalid(format!(
                     "{}: duplicate VLAN {}",
                     group.name, group.vlan
+                )));
+            }
+            let missing = group.missing_after_days.unwrap_or(0);
+            let remove = group.remove_after_days.unwrap_or(0);
+            if missing > 0 && remove > 0 && missing >= remove {
+                return Err(Error::Invalid(format!(
+                    "{}: missing_after_days must be smaller than remove_after_days",
+                    group.name
                 )));
             }
         }

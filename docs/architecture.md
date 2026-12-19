@@ -20,7 +20,8 @@ changing the model.
    Wi-Fi and on cable. The user sees the exact changes first, and a failed change is undone.
 4. **Describe a device with several interfaces.** A laptop with Wi-Fi and cable is one device.
 5. **Set an address on the device.** lanlord gives it a DNS name and no lease.
-6. **Prune guests.** A device in the default group that was not seen for 30 days is removed.
+6. **Prune guests.** A device in the default group that was not seen for 30 days is removed. Opt-in per group or
+   device: it is shown as missing first, keeps its address and is back when seen again.
 7. **Create a network.** A new group becomes a network on the router and access points: VLAN, interface, DHCP pool,
    firewall zone and Wi-Fi. A group that exists in lanlord but not yet in the network is a change to apply.
    By default a new network reaches only the internet and its DNS server.

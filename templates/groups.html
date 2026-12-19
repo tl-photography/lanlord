@@ -8,7 +8,7 @@
 {% if groups.is_empty() %}
 <p class="notice">No groups yet. Every group is a VLAN. Add one for each, for example LAN, IoT and guests.</p>
 {% else %}
-<p><small>A network reaches only the internet and the DNS server, and the groups ticked under "Reachable from" may open connections into it. "Also reaches" opens single ports on devices elsewhere, like <code>Server:1883/tcp</code>, separated by commas.</small></p>
+<p><small>A network reaches only the internet and the DNS server, and the groups ticked under "Reachable from" may open connections into it. "Also reaches" opens single ports on devices elsewhere, like <code>Server:1883/tcp</code>, separated by commas. Missing after and Removed after count days without being seen, empty keeps the default (the default group removes after 30), 0 switches the stage off.</small></p>
 {% for group in groups %}
 <section class="panel">
   <header class="panel-head">
@@ -20,6 +20,8 @@
   <form method="post" action="/groups/{{ group.name }}/network" class="fields">
     <label>Subnet <input name="subnet" value="{{ group.subnet }}" placeholder="192.168.1.0/24" autocapitalize="off" spellcheck="false"></label>
     <label>Also reaches <input name="reaches" value="{{ group.reaches }}" placeholder="Server:1883/tcp" autocapitalize="off" spellcheck="false"></label>
+    <label>Missing after <input name="missing_after_days" value="{{ group.missing_after_days }}" inputmode="numeric" placeholder="days"></label>
+    <label>Removed after <input name="remove_after_days" value="{{ group.remove_after_days }}" inputmode="numeric" placeholder="days"></label>
     <label>Own Wi-Fi <input name="ssid" value="{{ group.ssid }}" maxlength="32" placeholder="optional SSID" spellcheck="false"></label>
     <label>Password file <input name="password_file" value="{{ group.password_file }}" placeholder="iot.wifi" autocapitalize="off" spellcheck="false"></label>
     <div class="field">

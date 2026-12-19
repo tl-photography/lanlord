@@ -46,6 +46,8 @@ struct GroupRow {
     band_2g: bool,
     band_5g: bool,
     reaches: String,
+    missing_after_days: String,
+    remove_after_days: String,
     sources: Vec<Source>,
     vlan: u16,
     subnet: String,
@@ -80,6 +82,8 @@ fn page(state: &AppState, form: GroupForm, error: String) -> Response {
             band_2g: group.ssid_bands.is_empty() || group.ssid_bands.iter().any(|band| band == "2g"),
             band_5g: group.ssid_bands.is_empty() || group.ssid_bands.iter().any(|band| band == "5g"),
             reaches: group.reaches.join(", "),
+            missing_after_days: group.missing_after_days.map_or_default(|days| days.to_string()),
+            remove_after_days: group.remove_after_days.map_or_default(|days| days.to_string()),
             sources: config
                 .groups
                 .iter()
@@ -175,6 +179,8 @@ pub async fn create(State(state): State<AppState>, Form(form): Form<GroupForm>) 
         ssid_bands: Vec::new(),
         reachable_from: Vec::new(),
         reaches: Vec::new(),
+        missing_after_days: None,
+        remove_after_days: None,
     };
     change(&state, form, |config, _| {
         if config.groups.is_empty() {
@@ -185,7 +191,20 @@ pub async fn create(State(state): State<AppState>, Form(form): Form<GroupForm>) 
     })
 }
 
-/// Sets the subnet of a group, its own Wi-Fi and the groups it is reachable from, all from one form.
+/// Reads a days field: empty is none, a whole number 0 to 3650 sets the stage.
+pub(crate) fn days(text: &str, label: &str) -> Result<Option<u32>, String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    text.parse::<u32>()
+        .ok()
+        .filter(|value| *value <= 3650)
+        .map(Some)
+        .ok_or_else(|| format!("{label}: a number of days, 0 to 3650"))
+}
+
+/// Sets the subnet of a group, its own Wi-Fi, the groups it is reachable from and the prune stages, all from one form.
 pub async fn set_network(
     State(state): State<AppState>,
     Path(name): Path<String>,
@@ -225,6 +244,8 @@ pub async fn set_network(
             .filter(|reach| !reach.is_empty())
             .map(str::to_owned)
             .collect();
+        group.missing_after_days = days(field("missing_after_days"), "Missing after")?;
+        group.remove_after_days = days(field("remove_after_days"), "Removed after")?;
         group.reachable_from = names
             .into_iter()
             .filter(|source| *source != name && form.contains_key(&format!("{FROM}{source}")))
