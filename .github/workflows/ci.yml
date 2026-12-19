@@ -97,6 +97,7 @@ jobs:
         id: decide
         env:
           FULL: ${{ steps.full.outputs.all }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           DELTA: ${{ steps.previous.outcome }}
           AREA_RUST: ${{ steps.filter.outputs.rust }}
           AREA_DEPENDENCIES: ${{ steps.filter.outputs.dependencies }}
@@ -119,11 +120,13 @@ jobs:
             else echo true
             fi
           }
+          # Code scanning needs clippy and Trivy results for every pull request.
+          scanned() { if [ "$PULL_REQUEST" = true ]; then echo true; else needed "$@"; fi; }
           {
-            echo "rust=$(needed "$AREA_RUST" "$NEW_RUST" "$PASSED_RUST")"
+            echo "rust=$(scanned "$AREA_RUST" "$NEW_RUST" "$PASSED_RUST")"
             echo "coverage=$(needed "$AREA_RUST" "$NEW_RUST" "$PASSED_COVERAGE")"
             echo "dependencies=$(needed "$AREA_DEPENDENCIES" "$NEW_DEPENDENCIES" "$PASSED_DEPENDENCIES")"
-            echo "image=$(needed "$AREA_IMAGE" "$NEW_IMAGE" "$PASSED_IMAGE")"
+            echo "image=$(scanned "$AREA_IMAGE" "$NEW_IMAGE" "$PASSED_IMAGE")"
             echo "web=$(needed "$AREA_WEB" "$NEW_WEB" "$PASSED_IMAGE")"
           } | tee -a "$GITHUB_OUTPUT"
 
