@@ -13,7 +13,7 @@ use reqwest::{Client, Method, StatusCode, Url};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::openwrt::{MAX_RESPONSE_BYTES, client, parse_fingerprint, read_password, secure_url};
+use super::openwrt::{MAX_RESPONSE_BYTES, client, error_chain, parse_fingerprint, read_password, secure_url};
 use super::{BoxFuture, Field, FieldKind, Plugin, PluginType, settings};
 use crate::compare::{Observation, Present};
 use crate::devices::{DeviceList, Error, normalize_mac};
@@ -329,13 +329,13 @@ impl PiHole {
         let mut response = request
             .send()
             .await
-            .map_err(|error| format!("{}: {error}", self.name))?;
+            .map_err(|error| format!("{}: {}", self.name, error_chain(&error)))?;
         let status = response.status();
         let mut bytes = Vec::new();
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|error| format!("{}: {error}", self.name))?
+            .map_err(|error| format!("{}: {}", self.name, error_chain(&error)))?
         {
             if bytes.len() + chunk.len() > MAX_RESPONSE_BYTES {
                 return Err(format!("{}: answer is larger than 1 MiB", self.name));

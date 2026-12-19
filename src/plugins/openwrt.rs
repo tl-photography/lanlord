@@ -593,7 +593,7 @@ impl OpenWrt {
             .json(&body)
             .send()
             .await
-            .map_err(|error| format!("{}: {error}", self.name))?;
+            .map_err(|error| format!("{}: {}", self.name, error_chain(&error)))?;
         if !response.status().is_success() {
             return Err(format!("{}: HTTP {}", self.name, response.status()));
         }
@@ -601,7 +601,7 @@ impl OpenWrt {
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|error| format!("{}: {error}", self.name))?
+            .map_err(|error| format!("{}: {}", self.name, error_chain(&error)))?
         {
             if bytes.len() + chunk.len() > MAX_RESPONSE_BYTES {
                 return Err(format!("{}: answer is larger than 1 MiB", self.name));
@@ -942,6 +942,21 @@ pub(super) fn parse_fingerprint(text: &str) -> Option<[u8; 32]> {
         *byte = u8::from_str_radix(digits.get(index * 2..index * 2 + 2)?, 16).ok()?;
     }
     Some(fingerprint)
+}
+
+/// The error with its causes, so a failed request says why (for example a changed certificate).
+pub(super) fn error_chain(error: &dyn std::error::Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        let cause_text = cause.to_string();
+        if !text.contains(&cause_text) {
+            text.push_str(": ");
+            text.push_str(&cause_text);
+        }
+        source = cause.source();
+    }
+    text
 }
 
 /// HTTP client that trusts exactly the certificate with this fingerprint, whatever its name or issuer.
