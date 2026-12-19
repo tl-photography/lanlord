@@ -7,7 +7,7 @@ use reqwest::{Client, RequestBuilder, Url};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::openwrt::read_password;
+use super::openwrt::{error_chain, read_password};
 use super::{BoxFuture, Field, FieldKind, Plugin, PluginType, settings};
 use crate::devices::Error;
 use crate::notify::{Notification, public_client};
@@ -71,7 +71,10 @@ pub(super) async fn with_token(
 
 /// Sends the request and turns an error status into text.
 pub(super) async fn send(name: &str, request: RequestBuilder) -> Result<(), String> {
-    let response = request.send().await.map_err(|error| format!("{name}: {error}"))?;
+    let response = request
+        .send()
+        .await
+        .map_err(|error| format!("{name}: {}", error_chain(&error)))?;
     let status = response.status();
     if status.is_success() {
         Ok(())

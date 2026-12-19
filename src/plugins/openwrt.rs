@@ -136,7 +136,7 @@ impl DevicePlan {
         if self.leases.is_none() && self.networks.is_none() {
             return None;
         }
-        let mut preview = self.leases.as_ref().map(LeasePlan::preview).unwrap_or_default();
+        let mut preview = self.leases.as_ref().map_or_default(LeasePlan::preview);
         if let Some(network_plan) = &self.networks {
             preview.steps.extend(network_plan.steps());
             preview.notes.extend(network_plan.notes.iter().cloned());
@@ -593,7 +593,7 @@ impl OpenWrt {
             .json(&body)
             .send()
             .await
-            .map_err(|error| format!("{}: {error}", self.name))?;
+            .map_err(|error| format!("{}: {}", self.name, error_chain(&error)))?;
         if !response.status().is_success() {
             return Err(format!("{}: HTTP {}", self.name, response.status()));
         }
@@ -601,7 +601,7 @@ impl OpenWrt {
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|error| format!("{}: {error}", self.name))?
+            .map_err(|error| format!("{}: {}", self.name, error_chain(&error)))?
         {
             if bytes.len() + chunk.len() > MAX_RESPONSE_BYTES {
                 return Err(format!("{}: answer is larger than 1 MiB", self.name));
@@ -944,6 +944,21 @@ pub(super) fn parse_fingerprint(text: &str) -> Option<[u8; 32]> {
     Some(fingerprint)
 }
 
+/// The error with its causes, so a failed request says why (for example a changed certificate).
+pub(super) fn error_chain(error: &dyn std::error::Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        let cause_text = cause.to_string();
+        if !text.contains(&cause_text) {
+            text.push_str(": ");
+            text.push_str(&cause_text);
+        }
+        source = cause.source();
+    }
+    text
+}
+
 /// HTTP client that trusts exactly the certificate with this fingerprint, whatever its name or issuer.
 pub(super) fn client(fingerprint: [u8; 32]) -> Result<Client, String> {
     Client::builder()
@@ -956,7 +971,7 @@ pub(super) fn client(fingerprint: [u8; 32]) -> Result<Client, String> {
 
 /// TLS settings that trust exactly the certificate with this fingerprint, whatever its name or issuer.
 pub(super) fn pinned_tls(fingerprint: [u8; 32]) -> Result<rustls::ClientConfig, String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let verifier = PinnedCertificate {
         fingerprint,
         provider: provider.clone(),

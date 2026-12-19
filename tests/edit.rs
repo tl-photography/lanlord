@@ -77,6 +77,56 @@ async fn new_device_is_added() {
 }
 
 #[tokio::test]
+async fn auto_picks_the_first_free_address_of_the_group() {
+    let data = data();
+    let groups = std::fs::read_to_string(data.path().join("groups.toml")).unwrap();
+    let groups = groups.replace("label = \"IoT\"", "label = \"IoT\"\nsubnet = \"192.0.2.0/24\"");
+    std::fs::write(data.path().join("groups.toml"), groups).unwrap();
+    let response = post(
+        &data,
+        "/devices/alpha",
+        "name=alpha&mac=00:00:00:00:00:01&group=iot&ip=192.0.2.2",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+
+    let response = post(
+        &data,
+        "/devices",
+        "name=gamma&mac=00:00:00:00:00:03&group=iot&ip=Auto",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        devices(&data).contains("ip = \"192.0.2.3\""),
+        "{}",
+        devices(&data)
+    );
+
+    let response = post(
+        &data,
+        "/devices/alpha",
+        "name=alpha&mac=00:00:00:00:00:01&group=iot&ip=auto",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        devices(&data).contains("ip = \"192.0.2.2\""),
+        "a device keeps its own address"
+    );
+
+    let response = post(
+        &data,
+        "/devices",
+        "name=delta&mac=00:00:00:00:00:04&group=lan&ip=auto",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body(response).await.contains("No free address in group lan"));
+    assert!(!devices(&data).contains("delta"));
+}
+
+#[tokio::test]
 async fn device_can_move_and_be_renamed() {
     let data = data();
     let response = post(

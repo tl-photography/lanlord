@@ -1,5 +1,9 @@
 # cargo-deny: known vulnerabilities, licenses and crate sources of all dependencies.
 
+[graph]
+# Only the platforms lanlord is built for; wasm-only crates (chrono through russh-util) are not checked.
+targets = ["x86_64-unknown-linux-musl", "x86_64-unknown-linux-gnu"]
+
 [advisories]
 yanked = "deny"
 

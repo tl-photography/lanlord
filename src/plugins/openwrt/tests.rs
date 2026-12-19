@@ -28,7 +28,7 @@ fn only_the_pinned_certificate_is_trusted() {
     fingerprint.copy_from_slice(digest.as_ref());
     let verifier = PinnedCertificate {
         fingerprint,
-        provider: Arc::new(rustls::crypto::ring::default_provider()),
+        provider: Arc::new(rustls::crypto::aws_lc_rs::default_provider()),
     };
     let name = ServerName::try_from("router.lan").unwrap();
     assert!(
@@ -726,4 +726,30 @@ async fn a_scan_remembers_which_device_is_on_which_port() {
         "lan1 aa:bb:cc:00:00:01\nlan2 aa:bb:cc:00:00:09\n",
         "the new port is added and the old one stays"
     );
+}
+
+#[test]
+fn errors_name_their_causes_once() {
+    let inner = std::io::Error::other("the certificate does not match the pinned fingerprint");
+    let outer = std::io::Error::other(ChainedError(inner));
+    assert_eq!(
+        error_chain(&outer),
+        "error sending request: the certificate does not match the pinned fingerprint"
+    );
+}
+
+/// An error that names only itself and points at its cause.
+#[derive(Debug)]
+struct ChainedError(std::io::Error);
+
+impl std::fmt::Display for ChainedError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("error sending request")
+    }
+}
+
+impl std::error::Error for ChainedError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
 }
