@@ -52,10 +52,7 @@ fn page(state: &AppState, status: StatusCode, error: String) -> Response {
         Ok(settings) => (settings, error),
         Err(problem) => (Settings::default(), problem.to_string()),
     };
-    let services = state
-        .devices()
-        .map(|list| state.services(&list))
-        .unwrap_or_default();
+    let services = state.devices().map_or_default(|list| state.services(&list));
     let groups = state.groups();
     let page = SettingsPage {
         nav: "settings",
@@ -65,8 +62,7 @@ fn page(state: &AppState, status: StatusCode, error: String) -> Response {
             .inner
             .watch
             .lock()
-            .map(|watch| watch.last.clone())
-            .unwrap_or_default(),
+            .map_or_default(|watch| watch.last.clone()),
         dns_options: options(&services, "dns"),
         dns_service: groups.dns_service,
         dhcp_options: options(&services, "dhcp"),

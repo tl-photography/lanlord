@@ -394,7 +394,7 @@ fn device_row(
         plugins: links.get(&device.name).cloned().unwrap_or_default(),
         name: device.name.clone(),
         mac: device.mac.clone(),
-        ip: device.ip.map(|ip| ip.to_string()).unwrap_or_default(),
+        ip: device.ip.map_or_default(|ip| ip.to_string()),
         note: device.note.clone(),
         unreviewed: device.unreviewed,
         warning: device

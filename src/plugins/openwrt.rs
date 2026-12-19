@@ -136,7 +136,7 @@ impl DevicePlan {
         if self.leases.is_none() && self.networks.is_none() {
             return None;
         }
-        let mut preview = self.leases.as_ref().map(LeasePlan::preview).unwrap_or_default();
+        let mut preview = self.leases.as_ref().map_or_default(LeasePlan::preview);
         if let Some(network_plan) = &self.networks {
             preview.steps.extend(network_plan.steps());
             preview.notes.extend(network_plan.notes.iter().cloned());

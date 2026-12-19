@@ -63,7 +63,7 @@ fn page(state: &AppState, name: &str, status: StatusCode, error: String) -> Resp
         .map(|device| InterfaceRow {
             name: device.name.clone(),
             mac: device.mac.clone(),
-            ip: device.ip.map(|ip| ip.to_string()).unwrap_or_default(),
+            ip: device.ip.map_or_default(|ip| ip.to_string()),
             group: label(&device.group),
         })
         .collect();

@@ -47,7 +47,7 @@ impl DeviceForm {
             name: device.name.clone(),
             mac: device.mac.clone(),
             group: device.group.clone(),
-            ip: device.ip.map(|ip| ip.to_string()).unwrap_or_default(),
+            ip: device.ip.map_or_default(|ip| ip.to_string()),
             self_assigned: device.self_assigned,
             unreviewed: device.unreviewed,
             note: device.note.clone(),

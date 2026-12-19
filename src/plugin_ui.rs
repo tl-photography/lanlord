@@ -141,8 +141,7 @@ fn page_with_message(
 ) -> Response {
     let mut device_names: Vec<String> = state
         .devices()
-        .map(|list| list.interfaces.into_iter().map(|device| device.name).collect())
-        .unwrap_or_default();
+        .map_or_default(|list| list.interfaces.into_iter().map(|device| device.name).collect());
     device_names.sort_by_key(|name| name.to_ascii_lowercase());
     let notifiers: Vec<String> = state.inner.plugins.read().map_or_else(
         |_| Vec::new(),
