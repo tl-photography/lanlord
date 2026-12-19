@@ -28,7 +28,7 @@ fn only_the_pinned_certificate_is_trusted() {
     fingerprint.copy_from_slice(digest.as_ref());
     let verifier = PinnedCertificate {
         fingerprint,
-        provider: Arc::new(rustls::crypto::ring::default_provider()),
+        provider: Arc::new(rustls::crypto::aws_lc_rs::default_provider()),
     };
     let name = ServerName::try_from("router.lan").unwrap();
     assert!(

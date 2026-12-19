@@ -956,7 +956,7 @@ pub(super) fn client(fingerprint: [u8; 32]) -> Result<Client, String> {
 
 /// TLS settings that trust exactly the certificate with this fingerprint, whatever its name or issuer.
 pub(super) fn pinned_tls(fingerprint: [u8; 32]) -> Result<rustls::ClientConfig, String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let verifier = PinnedCertificate {
         fingerprint,
         provider: provider.clone(),
