@@ -50,7 +50,8 @@ fn leases_hosts_and_stations_become_one_entry_per_mac() {
     let leases = json!({ "dhcp_leases": [
             { "macaddr": "AA:BB:CC:00:00:01", "ipaddr": "192.0.2.10", "hostname": "phone" },
             { "macaddr": "aa:bb:cc:00:00:02", "ipaddr": "192.0.2.11" },
-            { "macaddr": "broken", "ipaddr": "192.0.2.12" }
+            { "macaddr": "broken", "ipaddr": "192.0.2.12" },
+            { "macaddr": "aa:bb:cc:00:00:08", "ipaddr": "not-an-ip" }
         ] });
     let hosts = json!({ "values": {
             "cfg01": { ".type": "host", "name": "tv", "mac": "aa:bb:cc:00:00:03 AA:BB:CC:00:00:04", "ip": "192.0.2.20" },
@@ -63,9 +64,13 @@ fn leases_hosts_and_stations_become_one_entry_per_mac() {
             "cfg12": { ".type": "wifi-station", "mac": "aa:bb:cc:00:00:07", "vid": "9999" }
         } });
     let observation = observation(&leases, &hosts, &stations);
-    assert_eq!(observation.present.len(), 2);
+    assert_eq!(observation.present.len(), 3);
     assert_eq!(observation.present[0].hostname, "phone");
     assert_eq!(observation.present[1].hostname, "");
+    assert_eq!(
+        observation.present[2].ip, None,
+        "an address that cannot be read is left out"
+    );
     let entries = observation.assigned.unwrap();
     let entry = |mac: &str| entries.iter().find(|entry| entry.mac == mac).unwrap();
     assert_eq!(entries.len(), 4, "the station with VLAN 9999 is ignored");
@@ -251,10 +256,23 @@ struct FakeUci {
     lose_changes: bool,
     deny: &'static str,
     serves_dhcp: bool,
+    /// Fail one `get` after the first `apply`, like a router that reloads its network.
+    fail_get_after_apply: bool,
+    applies: usize,
+    failed_gets: usize,
 }
 
 impl FakeUci {
+    /// The one `get` after the first apply fails, like a router that reloads its network.
+    fn stale(&self) -> bool {
+        self.fail_get_after_apply && self.applies > 0 && self.failed_gets == 0
+    }
+
     fn answer(&mut self, method: &str, arguments: &Value) -> Value {
+        if method == "get" && self.stale() {
+            self.failed_gets += 1;
+            return json!([6]);
+        }
         match method {
             "get" if arguments["config"] != "dhcp" => {
                 let values = self
@@ -279,6 +297,7 @@ impl FakeUci {
             _ if method == self.deny => return json!([6]),
             "add" | "set" | "delete" => self.staged.push((method.to_owned(), arguments.clone())),
             "apply" => {
+                self.applies += 1;
                 self.snapshot = Some((self.committed.clone(), self.others.clone()));
                 for (method, arguments) in std::mem::take(&mut self.staged) {
                     if !self.lose_changes {
@@ -752,4 +771,230 @@ impl std::error::Error for ChainedError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(&self.0)
     }
+}
+
+#[test]
+fn dhcp_sections_are_read_from_the_router() {
+    let dhcp = json!({ "values": {
+            "cfg01": { ".type": "host", ".name": "lanlord_omv", "name": "OMV", "mac": ["aa:bb:cc:00:00:01"], "ip": "192.0.2.2", "dns": "1" },
+            "cfg02": { ".type": "domain", ".name": "lanlordname_phone", "name": "phone", "ip": "192.0.2.3" },
+            "cfg03": { ".type": "domain", ".name": "guest_name", "name": "guest", "ip": "192.0.2.4" },
+            "lan": { ".type": "dhcp", ".name": "lan", "interface": "lan" },
+            "wlan": { ".type": "dhcp", ".name": "wlan", "interface": "wlan", "ignore": "1" }
+        } });
+    let hosts = host_sections(&dhcp);
+    assert_eq!(hosts.len(), 1);
+    assert_eq!(hosts[0].id, "lanlord_omv");
+    assert_eq!(hosts[0].macs, ["aa:bb:cc:00:00:01"]);
+    assert_eq!(hosts[0].dns, "1");
+    let names = name_sections(&dhcp);
+    assert_eq!(names.len(), 1, "only lanlord owns the DNS names");
+    assert_eq!(names[0].id, "lanlordname_phone");
+    assert_eq!(served_interfaces(&dhcp), ["lan"], "an ignored pool is not served");
+    let dump = json!({ "interface": [
+            { "interface": "lan", "ipv4-address": [
+                { "address": "192.0.2.1", "mask": 24 },
+                { "address": "not-an-ip", "mask": 24 }
+            ] },
+            { "interface": "wan", "ipv4-address": [{ "address": "198.51.100.2", "mask": 24 }] },
+            { "interface": "lan", "ipv4-address": [{ "address": "192.0.2.1", "mask": 40 }] }
+        ] });
+    assert_eq!(
+        served_networks(&["lan".to_owned()], &dump),
+        [Network {
+            address: Ipv4Addr::new(192, 0, 2, 1),
+            prefix: 24
+        }],
+        "a mask over 32 and a broken address are left out"
+    );
+    assert_eq!(served_networks(&[], &json!({})), Vec::<Network>::new());
+}
+
+#[tokio::test]
+async fn http_problems_of_the_router_are_reported() {
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+    use axum::{Json, Router, routing::post};
+    let handler = |Json(request): Json<Value>| async move {
+        match request["params"][2].as_str().unwrap_or_default() {
+            "text" => (StatusCode::OK, "not json").into_response(),
+            "huge" => "x".repeat(MAX_RESPONSE_BYTES + 1).into_response(),
+            _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        }
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, Router::new().route("/ubus", post(handler))).await });
+    let url = format!("http://127.0.0.1:{}", address.port());
+
+    let data = tempfile::tempdir().unwrap();
+    let router = plugin(&url, data.path(), "secret", 0o600);
+    let error = router
+        .call("session-1", "uci", "down", &json!({}))
+        .await
+        .unwrap_err();
+    assert!(error.contains("HTTP 503"), "{error}");
+    let error = router
+        .call("session-1", "uci", "text", &json!({}))
+        .await
+        .unwrap_err();
+    assert!(error.contains("answer is not JSON"), "{error}");
+    let error = router
+        .call("session-1", "uci", "huge", &json!({}))
+        .await
+        .unwrap_err();
+    assert!(error.contains("larger than 1 MiB"), "{error}");
+}
+
+#[tokio::test]
+async fn a_login_answer_without_a_session_is_refused() {
+    use axum::{Json, Router, routing::post};
+    let handler = |Json(_request): Json<Value>| async move {
+        Json(json!({ "jsonrpc": "2.0", "id": 1, "result": [0, {}] }))
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, Router::new().route("/ubus", post(handler))).await });
+    let url = format!("http://127.0.0.1:{}", address.port());
+
+    let data = tempfile::tempdir().unwrap();
+    let router = plugin(&url, data.path(), "secret", 0o600);
+    assert_eq!(
+        router.login("secret").await.unwrap_err(),
+        "login answer has no session"
+    );
+}
+
+/// A ubus API with only the network configuration set. The `firewall` argument is what the firewall answers.
+async fn state_router(firewall: Value) -> String {
+    use axum::{Json, Router, routing::post};
+    let handler = move |Json(request): Json<Value>| {
+        let firewall = firewall.clone();
+        async move {
+            let params = request["params"].as_array().cloned().unwrap_or_default();
+            let method = params[2].as_str().unwrap_or_default();
+            let config = params[3]["config"].as_str().unwrap_or_default();
+            let result = match (method, config) {
+                ("login", _) => json!([0, { "ubus_rpc_session": "session-1" }]),
+                ("get", "network") => json!([0, { "values": {
+                        "cfg30": { ".type": "device", ".index": 1, "name": "br-lan", "type": "bridge", "ports": ["lan1"] }
+                    } }]),
+                ("get", "dhcp") => json!([5]),
+                ("get", "firewall") => firewall,
+                _ => json!([0, { "values": {} }]),
+            };
+            Json(json!({ "jsonrpc": "2.0", "id": 1, "result": result }))
+        }
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, Router::new().route("/ubus", post(handler))).await });
+    format!("http://127.0.0.1:{}", address.port())
+}
+
+#[tokio::test]
+async fn network_state_skips_and_reports_what_it_cannot_read() {
+    let data = tempfile::tempdir().unwrap();
+    let url = state_router(json!([4])).await;
+    let router = plugin(&url, data.path(), "secret", 0o600);
+    let session = router.login("secret").await.unwrap();
+    let sections = router.network_state(&session).await.unwrap();
+    assert_eq!(sections.len(), 1, "dhcp and firewall have no data");
+    assert_eq!(sections[0].config, "network");
+    assert_eq!(sections[0].id, "cfg30");
+    assert_eq!(sections[0].kind, "device");
+
+    let blocked = state_router(json!([6])).await;
+    let router = plugin(&blocked, data.path(), "secret", 0o600);
+    let session = router.login("secret").await.unwrap();
+    let error = router.network_state(&session).await.unwrap_err();
+    assert!(error.starts_with("firewall: "), "{error}");
+    assert!(error.contains("rpcd ACL"), "{error}");
+}
+
+#[tokio::test]
+async fn a_changed_lease_is_staged_as_set() {
+    let data = tempfile::tempdir().unwrap();
+    let (url, fake) = fake_target(router_with_omv()).await;
+    let router = plugin(&url, data.path(), "secret", 0o600);
+    let change = Change::Set {
+        section: "cfg01".to_owned(),
+        values: vec![("ip".to_owned(), "192.0.2.3".to_owned())],
+        why: String::new(),
+    };
+    router.stage("session-1", &change).await.unwrap();
+    let fake = fake.lock().unwrap();
+    assert_eq!(fake.calls, ["set"]);
+    assert_eq!(fake.staged[0].1["section"], "cfg01");
+    assert_eq!(fake.staged[0].1["values"]["ip"], "192.0.2.3");
+}
+
+#[tokio::test]
+async fn wifi_passwords_come_from_the_readable_files() {
+    let data = tempfile::tempdir().unwrap();
+    std::fs::write(data.path().join("iot.wifi"), "hunter2").unwrap();
+    std::fs::set_permissions(
+        data.path().join("iot.wifi"),
+        std::fs::Permissions::from_mode(0o600),
+    )
+    .unwrap();
+    let router = plugin("https://router.lan", data.path(), "secret", 0o600);
+    let mut plan = plan_with_iot();
+    let iot = plan.groups.iter_mut().find(|group| group.name == "iot").unwrap();
+    iot.ssid = "lanlord-iot".to_owned();
+    iot.ssid_password_file = "iot.wifi".to_owned();
+    plan.groups.push(crate::config::Group {
+        name: "guest".to_owned(),
+        vlan: 30,
+        subnet: "198.51.100.0/24".to_owned(),
+        ssid: "lanlord-guest".to_owned(),
+        ssid_password_file: "missing.wifi".to_owned(),
+        ..Default::default()
+    });
+    let passwords = router.wifi_passwords(&plan).await;
+    assert_eq!(passwords.len(), 1, "the missing file is left out");
+    assert_eq!(passwords["iot"], "hunter2");
+}
+
+#[tokio::test]
+async fn a_blocked_wireless_read_fails_the_scan() {
+    let data = tempfile::tempdir().unwrap();
+    let router = plugin(&fake_router(json!([6])).await, data.path(), "secret", 0o600);
+    let error = router.observe().await.unwrap_err();
+    assert!(error.contains("rpcd ACL"), "{error}");
+}
+
+#[tokio::test]
+async fn unreadable_ports_become_a_note_and_leave_the_plan_alone() {
+    let data = tempfile::tempdir().unwrap();
+    let url = fake_router_with_wifi(json!([4]), json!([0, { "devices": [] }])).await;
+    let router = managing(&url, data.path());
+    let observation = router.observe().await.unwrap();
+    assert!(
+        observation
+            .notes
+            .iter()
+            .any(|note| note.starts_with("Ports not read")),
+        "{:?}",
+        observation.notes
+    );
+    let preview = router.plan(plan_with_iot()).await.unwrap();
+    assert!(preview.is_some(), "the networks are still planned");
+}
+
+#[tokio::test]
+async fn a_slow_router_is_read_again_until_it_shows_the_changes() {
+    let data = tempfile::tempdir().unwrap();
+    let (url, fake) = fake_target(FakeUci {
+        fail_get_after_apply: true,
+        ..router_with_omv()
+    })
+    .await;
+    let router = plugin(&url, data.path(), "secret", 0o600);
+    let digest = router.plan(devices().into()).await.unwrap().unwrap().digest();
+    let steps = router.apply(devices().into(), digest).await.unwrap();
+    assert_eq!(steps.len(), 2, "the changes are applied after reading them back");
+    let fake = fake.lock().unwrap();
+    assert_eq!(fake.failed_gets, 1, "one read failed and was retried");
+    assert_eq!(fake.calls.last().map(String::as_str), Some("confirm"));
 }

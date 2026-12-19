@@ -140,3 +140,220 @@ async fn a_community_file_for_everyone_is_refused() {
     fs::set_permissions(&plugin.community_file, fs::Permissions::from_mode(0o644)).unwrap();
     assert!(plugin.read().await.unwrap_err().contains("0600"));
 }
+
+/// Answers GETNEXT, but gives the first answer a wrong request id.
+async fn forgetful_agent(rows: BTreeMap<Vec<u32>, Vec<u8>>) -> SocketAddr {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let address = socket.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut buffer = [0; 2048];
+        let mut wrong = true;
+        while let Ok((size, from)) = socket.recv_from(&mut buffer).await {
+            let (id, oid) = parse_request(&buffer[..size]);
+            let reply_id = if std::mem::replace(&mut wrong, false) {
+                id + 1
+            } else {
+                id
+            };
+            let reply = match rows
+                .range((std::ops::Bound::Excluded(oid.clone()), std::ops::Bound::Unbounded))
+                .next()
+            {
+                Some((next, value)) => answer(reply_id, next, value),
+                None => answer(reply_id, &oid, &tlv(TAG_END_OF_MIB, &[])),
+            };
+            socket.send_to(&reply, from).await.unwrap();
+        }
+    });
+    address
+}
+
+/// An answer with an error status, like the switch refusing the community.
+fn refusal(id: u32, error: u32) -> Vec<u8> {
+    let binding = tlv(TAG_SEQUENCE, &[encode_oid(&[1, 3]), tlv(TAG_NULL, &[])].concat());
+    let bindings = tlv(TAG_SEQUENCE, &binding);
+    let pdu = tlv(
+        TAG_RESPONSE,
+        &[integer(id), integer(error), integer(0), bindings].concat(),
+    );
+    tlv(
+        TAG_SEQUENCE,
+        &[integer(VERSION_2C), tlv(TAG_OCTET_STRING, b"secret"), pdu].concat(),
+    )
+}
+
+#[tokio::test]
+async fn a_hostname_gets_the_default_port() {
+    let session = Session::open("localhost", "secret".to_owned()).await.unwrap();
+    assert_eq!(session.community, "secret");
+}
+
+#[tokio::test]
+async fn an_unknown_host_is_reported() {
+    let data = tempfile::tempdir().unwrap();
+    let error = plugin("no.such.host.invalid", data.path())
+        .read()
+        .await
+        .unwrap_err();
+    assert!(error.contains("no.such.host.invalid"), "{error}");
+}
+
+#[tokio::test]
+async fn a_silent_switch_gives_up() {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let address = socket.local_addr().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let error = plugin(&address.to_string(), data.path())
+        .read()
+        .await
+        .unwrap_err();
+    assert!(error.contains("no answer"), "{error}");
+}
+
+#[tokio::test]
+async fn an_answer_with_the_wrong_id_is_asked_again() {
+    let mut rows = BTreeMap::new();
+    rows.insert(row(VLAN_FDB, &[170, 187, 204, 0, 0, 1]), integer(2));
+    rows.insert(row(PORT_VLAN, &[2]), integer(20));
+    let address = forgetful_agent(rows).await;
+    let data = tempfile::tempdir().unwrap();
+    let observation = plugin(&address.to_string(), data.path()).read().await.unwrap();
+    assert_eq!(observation.assigned.unwrap()[0].vlan, Some(20));
+}
+
+#[tokio::test]
+async fn an_error_answer_is_reported() {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let address = socket.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut buffer = [0; 2048];
+        while let Ok((size, from)) = socket.recv_from(&mut buffer).await {
+            let (id, _) = parse_request(&buffer[..size]);
+            socket.send_to(&refusal(id, 5), from).await.unwrap();
+        }
+    });
+    let data = tempfile::tempdir().unwrap();
+    let error = plugin(&address.to_string(), data.path())
+        .read()
+        .await
+        .unwrap_err();
+    assert_eq!(error, "the switch answered error 5");
+}
+
+#[tokio::test]
+async fn a_garbage_answer_cannot_be_read() {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let address = socket.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut buffer = [0; 2048];
+        while let Ok((_, from)) = socket.recv_from(&mut buffer).await {
+            socket.send_to(b"rubbish", from).await.unwrap();
+        }
+    });
+    let data = tempfile::tempdir().unwrap();
+    let error = plugin(&address.to_string(), data.path())
+        .read()
+        .await
+        .unwrap_err();
+    assert_eq!(error, "the switch sent an answer that cannot be read");
+}
+
+#[test]
+fn value_types_are_read_from_the_answer() {
+    // a counter, a gauge and time ticks are numbers
+    for tag in [0x41_u8, 0x42, 0x43] {
+        let parsed = response(&answer(3, &[1, 3], &tlv(tag, &[7]))).unwrap();
+        assert_eq!(parsed.id, 3);
+        assert_eq!(parsed.error, 0);
+        assert_eq!(parsed.oid, [1, 3]);
+        assert_eq!(parsed.value, Some(Value::Number(7)));
+    }
+    // an octet string is something else
+    let parsed = response(&answer(3, &[1, 3], &tlv(TAG_OCTET_STRING, b"seven"))).unwrap();
+    assert_eq!(parsed.value, Some(Value::Other));
+    // there is no value any more
+    let parsed = response(&answer(3, &[1, 3], &tlv(0x80_u8, &[]))).unwrap();
+    assert_eq!(parsed.value, None);
+    let parsed = response(&answer(3, &[1, 3], &tlv(0x81, &[]))).unwrap();
+    assert_eq!(parsed.value, None);
+}
+
+#[test]
+fn broken_lengths_and_oids_are_refused() {
+    // a length that is missing, too long or not there at all
+    assert!(split(&[TAG_SEQUENCE, 0x80]).is_none());
+    assert!(split(&[TAG_SEQUENCE, 0x85, 1, 2, 3, 4, 5]).is_none());
+    assert!(split(&[TAG_INTEGER, 5, 1, 2]).is_none());
+    // an OID that does not end or overflows a u32
+    assert!(decode_oid(&[]).is_none());
+    assert!(decode_oid(&[0x2b, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81]).is_none());
+}
+
+#[tokio::test]
+async fn short_rows_and_missing_vlans_drop_out() {
+    let mut rows = BTreeMap::new();
+    // an index too short for a MAC address, and one that does not fit into a byte
+    rows.insert(row(VLAN_FDB, &[7]), integer(2));
+    rows.insert(row(VLAN_FDB, &[1, 300, 187, 204, 0, 0, 9]), integer(2));
+    // port 5 has a VLAN too big for a u16, port 6 has no VLAN row at all
+    rows.insert(row(VLAN_FDB, &[8, 170, 187, 204, 0, 0, 8]), integer(5));
+    rows.insert(row(VLAN_FDB, &[9, 170, 187, 204, 0, 0, 7]), integer(6));
+    rows.insert(row(PORT_VLAN, &[5]), integer(70_000));
+    rows.insert(row(PORT_VLAN, &[9]), tlv(TAG_OCTET_STRING, b"twenty"));
+    let address = agent(rows).await;
+    let data = tempfile::tempdir().unwrap();
+    let observation = plugin(&address.to_string(), data.path()).read().await.unwrap();
+    assert_eq!(
+        observation.assigned.unwrap(),
+        [
+            Assigned {
+                mac: "aa:bb:cc:00:00:07".to_owned(),
+                name: String::new(),
+                ip: None,
+                vlan: None,
+            },
+            Assigned {
+                mac: "aa:bb:cc:00:00:08".to_owned(),
+                name: String::new(),
+                ip: None,
+                vlan: None,
+            },
+        ]
+    );
+}
+
+#[tokio::test]
+async fn the_plugin_reports_name_and_kind() {
+    let data = tempfile::tempdir().unwrap();
+    let plugin = plugin("127.0.0.1:1", data.path());
+    assert_eq!(plugin.name(), "switch");
+    assert_eq!(plugin.kind(), "snmp");
+    assert!(plugin.observe().await.is_err());
+}
+
+#[test]
+fn incomplete_settings_are_refused() {
+    let data = tempfile::tempdir().unwrap();
+    assert!(Snmp::new("switch".to_owned(), toml::Table::new(), data.path()).is_err());
+}
+
+#[tokio::test]
+async fn an_agent_that_does_not_move_is_stopped() {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let address = socket.local_addr().unwrap();
+    let fixed = row(VLAN_FDB, &[1]);
+    tokio::spawn(async move {
+        let mut buffer = [0; 2048];
+        while let Ok((size, from)) = socket.recv_from(&mut buffer).await {
+            let (id, _) = parse_request(&buffer[..size]);
+            socket
+                .send_to(&answer(id, &fixed, &integer(2)), from)
+                .await
+                .unwrap();
+        }
+    });
+    let data = tempfile::tempdir().unwrap();
+    // the walk stops at the repeated OID, so no device is found
+    let observation = plugin(&address.to_string(), data.path()).read().await.unwrap();
+    assert_eq!(observation.assigned.unwrap(), Vec::<Assigned>::new());
+}
