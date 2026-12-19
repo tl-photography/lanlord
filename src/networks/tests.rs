@@ -12,6 +12,8 @@ fn group(name: &str, vlan: u16, subnet: &str) -> Group {
         ssid_bands: Vec::new(),
         reachable_from: Vec::new(),
         reaches: Vec::new(),
+        missing_after_days: None,
+        remove_after_days: None,
     }
 }
 
@@ -25,6 +27,8 @@ fn interface(name: &str, mac: &str, group: &str, ip: Option<Ipv4Addr>) -> Interf
         unreviewed: false,
         note: String::new(),
         device: String::new(),
+        missing_after_days: None,
+        remove_after_days: None,
     }
 }
 

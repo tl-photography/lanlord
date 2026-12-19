@@ -23,7 +23,7 @@ mod settings_ui;
 pub mod ssh;
 pub mod watch;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
@@ -332,6 +332,8 @@ struct DeviceRow {
     warning: String,
     /// Found by a scan and not looked at yet.
     unreviewed: bool,
+    /// Not seen for a while and shown as missing.
+    missing: bool,
 }
 
 #[derive(Clone)]
@@ -389,6 +391,7 @@ fn device_row(
     device: &devices::Interface,
     group: &config::Group,
     links: &HashMap<String, Vec<plugins::Badge>>,
+    missing: &HashSet<String>,
 ) -> DeviceRow {
     DeviceRow {
         plugins: links.get(&device.name).cloned().unwrap_or_default(),
@@ -397,6 +400,7 @@ fn device_row(
         ip: device.ip.map_or_default(|ip| ip.to_string()),
         note: device.note.clone(),
         unreviewed: device.unreviewed,
+        missing: missing.contains(&device.mac),
         warning: device
             .ip
             .and_then(|ip| group.address_warning(ip))
@@ -429,6 +433,7 @@ fn group_cards(
     list: &DeviceList,
     config: &Config,
     links: &HashMap<String, Vec<plugins::Badge>>,
+    missing: &HashSet<String>,
     move_groups: &[MoveGroup],
 ) -> Vec<CardView> {
     let members: Vec<&devices::Interface> = list
@@ -445,7 +450,7 @@ fn group_cards(
                 machine: false,
                 move_action: format!("/devices/{}/move", device.name),
                 group: group.name.clone(),
-                rows: vec![device_row(device, group, links)],
+                rows: vec![device_row(device, group, links, missing)],
                 plugins: Vec::new(),
                 also_in: String::new(),
                 move_groups: move_groups.to_vec(),
@@ -461,7 +466,7 @@ fn group_cards(
         let mut rows: Vec<DeviceRow> = members
             .iter()
             .filter(|other| other.device == device.device)
-            .map(|other| device_row(other, group, links))
+            .map(|other| device_row(other, group, links, missing))
             .collect();
         rows.sort_by_key(|row| row.name.to_ascii_lowercase());
         let elsewhere: Vec<String> = config
@@ -500,6 +505,7 @@ async fn index(State(state): State<AppState>) -> Response {
     let config = state.groups();
     let settings = plugins::read_settings(&state.inner.plugins_path).unwrap_or_default();
     let links = plugins::plugin_badges(&settings);
+    let missing = guests::missing(&state);
     let move_groups: Vec<MoveGroup> = config
         .groups
         .iter()
@@ -512,7 +518,7 @@ async fn index(State(state): State<AppState>) -> Response {
         .groups
         .iter()
         .map(|group| {
-            let cards = group_cards(group, &list, &config, &links, &move_groups);
+            let cards = group_cards(group, &list, &config, &links, &missing, &move_groups);
             GroupView {
                 name: group.name.clone(),
                 label: group.title().to_owned(),

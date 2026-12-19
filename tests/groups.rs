@@ -332,3 +332,75 @@ async fn the_bands_of_a_groups_wifi_are_chosen_with_two_boxes() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(page.contains("needs at least one band"), "{page}");
 }
+
+#[tokio::test]
+async fn a_group_sets_both_prune_stages() {
+    let data = setup().await;
+    let form = "missing_after_days=7&remove_after_days=30";
+    assert_eq!(
+        post(&data, "/groups/guest/network", form).await.0,
+        StatusCode::SEE_OTHER
+    );
+    let file = groups_file(&data);
+    assert!(file.contains("missing_after_days = 7"), "{file}");
+    assert!(file.contains("remove_after_days = 30"), "{file}");
+    let request = Request::get("/groups").body(Body::empty()).unwrap();
+    let response = app(&data).oneshot(request).await.unwrap();
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let page = String::from_utf8(body.to_vec()).unwrap();
+    assert!(page.contains(r#"name="missing_after_days" value="7""#), "{page}");
+    assert!(page.contains(r#"name="remove_after_days" value="30""#), "{page}");
+}
+
+#[tokio::test]
+async fn empty_days_clear_both_prune_stages() {
+    let data = setup().await;
+    let form = "missing_after_days=7&remove_after_days=30";
+    assert_eq!(
+        post(&data, "/groups/guest/network", form).await.0,
+        StatusCode::SEE_OTHER
+    );
+    assert!(groups_file(&data).contains("missing_after_days = 7"));
+    let clear = "missing_after_days=&remove_after_days=";
+    assert_eq!(
+        post(&data, "/groups/guest/network", clear).await.0,
+        StatusCode::SEE_OTHER
+    );
+    let file = groups_file(&data);
+    assert!(!file.contains("missing_after_days"), "{file}");
+    assert!(!file.contains("remove_after_days"), "{file}");
+}
+
+#[tokio::test]
+async fn a_day_field_that_is_not_a_number_is_refused() {
+    let data = setup().await;
+    let before = groups_file(&data);
+    let expected = "a number of days, 0 to 3650";
+    for form in [
+        "missing_after_days=abc",
+        "remove_after_days=x",
+        "missing_after_days=-1",
+        "missing_after_days=3651",
+    ] {
+        let (status, page) = post(&data, "/groups/guest/network", form).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{form}");
+        assert!(page.contains(expected), "{form}: {page}");
+        assert_eq!(groups_file(&data), before, "{form}");
+    }
+}
+
+#[tokio::test]
+async fn missing_must_be_smaller_than_removed() {
+    let data = setup().await;
+    let before = groups_file(&data);
+    let expected = "must be smaller than remove_after_days";
+    for form in [
+        "missing_after_days=30&remove_after_days=30",
+        "missing_after_days=10&remove_after_days=5",
+    ] {
+        let (status, page) = post(&data, "/groups/guest/network", form).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{form}");
+        assert!(page.contains(expected), "{form}: {page}");
+        assert_eq!(groups_file(&data), before, "{form}");
+    }
+}

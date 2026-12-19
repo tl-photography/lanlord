@@ -166,6 +166,19 @@ async fn a_device_found_by_a_scan_is_new_until_someone_looks_at_it() {
 }
 
 #[tokio::test]
+async fn a_device_not_seen_for_a_while_shows_the_missing_badge() {
+    let data = data();
+    std::fs::write(data.path().join("last-seen"), "00:00:00:00:00:09 12345 missing\n").unwrap();
+    let app = lanlord::app(lanlord::AppState::load_without_login(data.path()).unwrap());
+    let (_, page) = send(&app, get("/")).await;
+    assert_eq!(page.matches(r#"class="badge missing""#).count(), 1, "{page}");
+    // Only tv is marked, and lamp comes before tv in the list.
+    let split = page.find("<strong>tv</strong>").unwrap();
+    assert!(!page[..split].contains("badge missing"), "{page}");
+    assert!(page[split..].contains("badge missing"), "{page}");
+}
+
+#[tokio::test]
 async fn the_switch_for_a_self_assigned_address_is_saved() {
     let data = data();
     let app = lanlord::app(lanlord::AppState::load_without_login(data.path()).unwrap());

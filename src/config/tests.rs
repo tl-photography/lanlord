@@ -80,6 +80,34 @@ fn invalid_groups_are_rejected() {
 }
 
 #[test]
+fn pruning_stages_are_read() {
+    let staged = EXAMPLE.replace(
+        "vlan = 30",
+        "vlan = 30\nmissing_after_days = 10\nremove_after_days = 21",
+    );
+    let config = parse(&staged).unwrap();
+    assert_eq!(config.groups[1].missing_after_days, Some(10));
+    assert_eq!(config.groups[1].remove_after_days, Some(21));
+    assert_eq!(config.groups[0].missing_after_days, None);
+    assert_eq!(config.groups[0].remove_after_days, None);
+}
+
+#[test]
+fn the_pruning_stages_must_be_in_order() {
+    for (stages, valid) in [
+        ("", true),
+        ("missing_after_days = 10\n", true),
+        ("remove_after_days = 0\n", true),
+        ("missing_after_days = 0\nremove_after_days = 0\n", true),
+        ("missing_after_days = 21\nremove_after_days = 21\n", false),
+        ("missing_after_days = 30\nremove_after_days = 21\n", false),
+    ] {
+        let text = EXAMPLE.replace("vlan = 30", &format!("vlan = 30\n{stages}"));
+        assert_eq!(parse(&text).is_ok(), valid, "{stages}");
+    }
+}
+
+#[test]
 fn subnets_are_read() {
     let network = parse_subnet("192.0.2.0/24").unwrap();
     assert_eq!(network.prefix, 24);

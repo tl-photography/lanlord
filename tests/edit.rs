@@ -239,3 +239,112 @@ async fn new_form_uses_the_default_group() {
     let page = body(get(&data, "/devices/new").await).await;
     assert!(page.contains(r#"<option value="guest" selected>"#));
 }
+
+#[tokio::test]
+async fn prune_days_are_saved_and_shown() {
+    let data = data();
+    let response = post(
+        &data,
+        "/devices/alpha",
+        "name=alpha&mac=00:00:00:00:00:01&group=iot&missing_after_days=7&remove_after_days=30",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let file = devices(&data);
+    assert!(file.contains("missing_after_days = 7"), "{file}");
+    assert!(file.contains("remove_after_days = 30"), "{file}");
+    let page = body(get(&data, "/devices/alpha").await).await;
+    assert!(page.contains(r#"name="missing_after_days" value="7""#), "{page}");
+    assert!(page.contains(r#"name="remove_after_days" value="30""#), "{page}");
+}
+
+#[tokio::test]
+async fn empty_days_fields_clear_the_override() {
+    let data = data();
+    std::fs::write(
+        data.path().join("devices.toml"),
+        format!(
+            "{DEVICES}\n\n[[device]]\nname = \"gamma\"\nmac = \"00:00:00:00:00:03\"\ngroup = \"lan\"\nmissing_after_days = 7\nremove_after_days = 30\n"
+        ),
+    )
+    .unwrap();
+    let response = post(
+        &data,
+        "/devices/gamma",
+        "name=gamma&mac=00:00:00:00:00:03&group=lan&missing_after_days=&remove_after_days=",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let file = devices(&data);
+    assert!(!file.contains("missing_after_days"), "{file}");
+    assert!(!file.contains("remove_after_days"), "{file}");
+    let page = body(get(&data, "/devices/gamma").await).await;
+    assert!(page.contains(r#"name="missing_after_days" value=""#), "{page}");
+}
+
+#[tokio::test]
+async fn bad_days_input_and_wrong_order_are_refused() {
+    for (form, message) in [
+        (
+            "name=gamma&mac=00:00:00:00:00:03&group=lan&missing_after_days=soon",
+            "Missing after: a number of days, 0 to 3650",
+        ),
+        (
+            "name=gamma&mac=00:00:00:00:00:03&group=lan&remove_after_days=-1",
+            "Removed after: a number of days, 0 to 3650",
+        ),
+        (
+            "name=gamma&mac=00:00:00:00:00:03&group=lan&missing_after_days=3651",
+            "Missing after: a number of days, 0 to 3650",
+        ),
+        (
+            "name=gamma&mac=00:00:00:00:00:03&group=lan&missing_after_days=30&remove_after_days=10",
+            "Missing after must be smaller than Removed after",
+        ),
+        (
+            "name=gamma&mac=00:00:00:00:00:03&group=lan&missing_after_days=10&remove_after_days=10",
+            "Missing after must be smaller than Removed after",
+        ),
+    ] {
+        let data = data();
+        let response = post(&data, "/devices", form).await;
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY, "{form}");
+        let page = body(response).await;
+        assert!(page.contains(message), "{form}: {page}");
+        assert_eq!(devices(&data), DEVICES, "{form}");
+    }
+}
+
+#[tokio::test]
+async fn every_interface_of_a_device_gets_the_days() {
+    let data = data();
+    std::fs::write(
+        data.path().join("devices.toml"),
+        r#"[[device]]
+name = "pad"
+group = "lan"
+
+[[device.interface]]
+name = "pad-wifi"
+mac = "00:00:00:00:00:11"
+
+[[device.interface]]
+name = "pad-cable"
+mac = "00:00:00:00:00:12"
+"#,
+    )
+    .unwrap();
+    let response = post(
+        &data,
+        "/devices/pad-wifi",
+        "name=pad-wifi&mac=00:00:00:00:00:11&group=lan&machine=pad&missing_after_days=7&remove_after_days=30",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    let list: lanlord::devices::DeviceList = toml::from_str(&devices(&data)).unwrap();
+    for name in ["pad-wifi", "pad-cable"] {
+        let device = list.interfaces.iter().find(|device| device.name == name).unwrap();
+        assert_eq!(device.missing_after_days, Some(7), "{name}");
+        assert_eq!(device.remove_after_days, Some(30), "{name}");
+    }
+}

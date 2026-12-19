@@ -37,6 +37,12 @@ pub struct DeviceForm {
     unreviewed: bool,
     #[serde(default)]
     note: String,
+    /// Overrides the group: days without being seen until shown as missing, empty for the group.
+    #[serde(default)]
+    missing_after_days: String,
+    /// Overrides the group: days without being seen until removed, empty for the group.
+    #[serde(default)]
+    remove_after_days: String,
     /// Machine the connection belongs to.
     #[serde(default)]
     machine: String,
@@ -55,6 +61,8 @@ impl DeviceForm {
             self_assigned: device.self_assigned,
             unreviewed: device.unreviewed,
             note: device.note.clone(),
+            missing_after_days: device.missing_after_days.map_or_default(|days| days.to_string()),
+            remove_after_days: device.remove_after_days.map_or_default(|days| days.to_string()),
             machine: device.device.clone(),
             then: String::new(),
         }
@@ -80,6 +88,14 @@ impl DeviceForm {
         if note.chars().count() > MAX_NOTE {
             return Err(format!("The note is longer than {MAX_NOTE} characters"));
         }
+        let missing_after_days = crate::groups::days(&self.missing_after_days, "Missing after")?;
+        let remove_after_days = crate::groups::days(&self.remove_after_days, "Removed after")?;
+        // Both stages above 0 need the missing mark before the removal.
+        let both_on = missing_after_days.is_some_and(|value| value > 0)
+            && remove_after_days.is_some_and(|value| value > 0);
+        if both_on && missing_after_days >= remove_after_days {
+            return Err("Missing after must be smaller than Removed after".to_owned());
+        }
         Ok(Interface {
             name: self.name.trim().to_owned(),
             mac,
@@ -89,6 +105,8 @@ impl DeviceForm {
             unreviewed: self.unreviewed,
             note: note.to_owned(),
             device: self.machine.trim().to_owned(),
+            missing_after_days,
+            remove_after_days,
         })
     }
 }
@@ -429,6 +447,17 @@ fn save(state: &AppState, original: Option<&str>, form: DeviceForm) -> Response 
             None => return (StatusCode::NOT_FOUND, "No such device").into_response(),
         },
         None => list.interfaces.push(device.clone()),
+    }
+    // The file keeps the days per device, so every interface of it gets them.
+    if !device.device.is_empty() {
+        for other in list
+            .interfaces
+            .iter_mut()
+            .filter(|other| other.device == device.device)
+        {
+            other.missing_after_days = device.missing_after_days;
+            other.remove_after_days = device.remove_after_days;
+        }
     }
     match list.save(&state.inner.devices_path, &state.groups().group_names()) {
         Ok(()) => {

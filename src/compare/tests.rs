@@ -163,6 +163,8 @@ fn address_device(self_assigned: bool) -> DeviceList {
             unreviewed: false,
             note: String::new(),
             device: String::new(),
+            missing_after_days: None,
+            remove_after_days: None,
         }],
     }
 }

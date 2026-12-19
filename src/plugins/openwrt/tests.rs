@@ -609,6 +609,8 @@ fn plan_with_iot() -> Plan {
         ssid_bands: Vec::new(),
         reachable_from: Vec::new(),
         reaches: Vec::new(),
+        missing_after_days: None,
+        remove_after_days: None,
     };
     Plan {
         devices: devices(),
