@@ -6,6 +6,7 @@
 //! they may carry blocklist assignments. As source, Pi-hole's network table reports the devices it has seen.
 
 use std::collections::{BTreeSet, HashMap};
+use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -32,8 +33,9 @@ pub(super) const TYPE: PluginType = PluginType {
     kind: "pihole",
     title: "Pi-hole",
     description: "Puts every device with a fixed address into a Pi-hole group named after its lanlord group, so \
-                  blocklists follow the groups, and reports the devices in Pi-hole's network table. Uses the \
-                  REST API of Pi-hole v6 with an app password.",
+                  blocklists follow the groups, and reports the devices in Pi-hole's network table. Optionally \
+                  adds a local DNS record for each of them. Uses the REST API of Pi-hole v6 with an app \
+                  password.",
     fields: &[
         Field {
             key: "url",
@@ -70,6 +72,13 @@ pub(super) const TYPE: PluginType = PluginType {
             placeholder: "",
             optional: false,
         },
+        Field {
+            key: "dns_records",
+            label: "Local DNS records (a name for every device with a fixed address)",
+            kind: FieldKind::Switch,
+            placeholder: "",
+            optional: false,
+        },
     ],
     build: |name, table, data_dir| Ok(Arc::new(PiHole::new(name, table, data_dir)?)),
 };
@@ -82,6 +91,8 @@ struct Settings {
     certificate: String,
     #[serde(default)]
     report_devices: bool,
+    #[serde(default)]
+    dns_records: bool,
     /// Only used to fill an empty address and for the device page.
     #[serde(default, rename = "device")]
     _device: String,
@@ -105,6 +116,8 @@ pub(crate) struct PiHoleState {
     pub groups: HashMap<String, u64>,
     /// All clients.
     pub clients: Vec<ClientEntry>,
+    /// Local DNS records, "IP NAME".
+    pub hosts: Vec<String>,
 }
 
 /// One change, with group names. The ids are looked up when it is made.
@@ -125,6 +138,12 @@ enum Operation {
     },
     DeleteClient {
         client: String,
+    },
+    AddHost {
+        record: String,
+    },
+    DeleteHost {
+        record: String,
     },
 }
 
@@ -152,8 +171,15 @@ impl Operation {
                 json!({ "comment": comment, "groups": groups })
             ),
             Self::DeleteClient { client } => format!("DELETE /api/clients/{client}"),
+            Self::AddHost { record } => format!("PUT /api/{}", host_path(record)),
+            Self::DeleteHost { record } => format!("DELETE /api/{}", host_path(record)),
         }
     }
+}
+
+/// The request path of a local DNS record, spaces as `%20`, so preview and wire match.
+fn host_path(record: &str) -> String {
+    format!("config/dns/hosts/{}", record.replace(' ', "%20"))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,8 +222,8 @@ fn group_names(ids: &[u64], groups: &HashMap<String, u64>) -> BTreeSet<String> {
 }
 
 /// Plans the groups and clients: missing groups first, then the clients of the devices with a fixed address, then
-/// the removal of own clients that no device needs any more.
-fn plan(devices: &DeviceList, state: &PiHoleState) -> ClientPlan {
+/// the removal of own clients that no device needs any more. With `dns_records` the local DNS records come last.
+fn plan(devices: &DeviceList, state: &PiHoleState, dns_records: bool) -> ClientPlan {
     let mut plan = ClientPlan::default();
     let with_address: Vec<_> = devices
         .interfaces
@@ -269,7 +295,96 @@ fn plan(devices: &DeviceList, state: &PiHoleState) -> ClientPlan {
             });
         }
     }
+
+    if dns_records {
+        plan_hosts(devices, state, &mut plan);
+    }
     plan
+}
+
+/// The addresses lanlord owns: those of its own clients and of the devices in the list.
+fn owned_addresses(devices: &DeviceList, state: &PiHoleState) -> BTreeSet<Ipv4Addr> {
+    let mut owned = BTreeSet::new();
+    for device in &devices.interfaces {
+        if let Some(ip) = device.ip {
+            owned.insert(ip);
+        }
+    }
+    for entry in &state.clients {
+        if !entry.comment.starts_with(OWN_COMMENT) {
+            continue;
+        }
+        if let Ok(ip) = entry.client.parse() {
+            owned.insert(ip);
+        }
+    }
+    owned
+}
+
+/// Splits one record into address and lowercase name, or `None` when it is not "IP NAME".
+fn split_record(record: &str) -> Option<(Ipv4Addr, String)> {
+    let mut parts = record.split_whitespace();
+    let ip = parts.next()?.parse().ok()?;
+    let name = parts.next()?.to_lowercase();
+    if parts.next().is_none() {
+        return Some((ip, name));
+    }
+    None
+}
+
+/// Plans the local DNS records: the missing ones of the devices with an address, then the owned ones no device
+/// needs any more. A name that Pi-hole resolves to an address lanlord does not own is left alone.
+fn plan_hosts(devices: &DeviceList, state: &PiHoleState, plan: &mut ClientPlan) {
+    let owned = owned_addresses(devices, state);
+    let wanted_records: Vec<(&str, Ipv4Addr, String)> = devices
+        .interfaces
+        .iter()
+        .filter_map(|device| device.ip.map(|ip| (device.name.as_str(), ip)))
+        .map(|(name, ip)| (name, ip, format!("{ip} {}", name.to_lowercase())))
+        .collect();
+
+    for (name, ip, record) in &wanted_records {
+        if state.hosts.iter().any(|host| host.eq_ignore_ascii_case(record)) {
+            continue;
+        }
+        let lower = name.to_lowercase();
+        let foreign = state
+            .hosts
+            .iter()
+            .filter_map(|host| split_record(host))
+            .find(|(address, host_name)| *address != *ip && *host_name == lower)
+            .map(|(address, _)| address);
+        if let Some(address) = foreign.filter(|address| !owned.contains(address)) {
+            plan.notes.push(format!(
+                "{name}: Pi-hole already resolves it to {address}, not added by lanlord"
+            ));
+            continue;
+        }
+        plan.changes.push(Planned {
+            operation: Operation::AddHost {
+                record: record.clone(),
+            },
+            description: format!("{name}: DNS record {record}"),
+        });
+    }
+
+    let wanted: Vec<&str> = wanted_records
+        .iter()
+        .map(|(_, _, record)| record.as_str())
+        .collect();
+    for record in &state.hosts {
+        let Some((ip, _)) = split_record(record) else {
+            continue;
+        };
+        if owned.contains(&ip) && !wanted.iter().any(|want| want.eq_ignore_ascii_case(record)) {
+            plan.changes.push(Planned {
+                operation: Operation::DeleteHost {
+                    record: record.clone(),
+                },
+                description: format!("Remove DNS record {record}: no device with this name and address"),
+            });
+        }
+    }
 }
 
 /// One Pi-hole.
@@ -280,6 +395,8 @@ pub struct PiHole {
     client: Client,
     /// Whether the network table is reported. Behind Docker NAT it only holds virtual interfaces.
     report_devices: bool,
+    /// Whether a local DNS record is added for each device with a fixed address.
+    dns_records: bool,
 }
 
 impl PiHole {
@@ -289,6 +406,7 @@ impl PiHole {
             password_file,
             certificate,
             report_devices,
+            dns_records,
             ..
         } = settings(&name, table)?;
         let invalid = |message: &str| Error::Invalid(format!("{name}: {message}"));
@@ -304,6 +422,7 @@ impl PiHole {
             password_file: data_dir.join(password_file),
             client,
             report_devices,
+            dns_records,
         })
     }
 
@@ -391,7 +510,13 @@ impl PiHole {
     async fn state(&self, session: &str) -> Result<PiHoleState, String> {
         let groups = self.request(Method::GET, "groups", Some(session), None).await?;
         let clients = self.request(Method::GET, "clients", Some(session), None).await?;
-        Ok(parse_state(&groups, &clients))
+        let dns = if self.dns_records {
+            self.request(Method::GET, "config/dns/hosts", Some(session), None)
+                .await?
+        } else {
+            Value::Null
+        };
+        Ok(parse_state(&groups, &clients, &dns))
     }
 
     async fn read(&self) -> Result<Observation, String> {
@@ -410,7 +535,7 @@ impl PiHole {
         let session = self.login().await?;
         let state = self.state(&session).await;
         self.logout(&session).await;
-        Ok(Some(plan(&devices, &state?).preview()))
+        Ok(Some(plan(&devices, &state?, self.dns_records).preview()))
     }
 
     async fn write(&self, devices: DeviceList, digest: String) -> Result<Vec<String>, String> {
@@ -428,7 +553,7 @@ impl PiHole {
         devices: &DeviceList,
         digest: &str,
     ) -> Result<Vec<String>, String> {
-        let plan = plan(devices, &self.state(session).await?);
+        let plan = plan(devices, &self.state(session).await?, self.dns_records);
         if plan.preview().digest() != digest {
             return Err(format!(
                 "{}: Pi-hole or the list changed since the preview, check the changes again",
@@ -474,13 +599,22 @@ impl PiHole {
                     }
                 }
                 Operation::DeleteClient { client } => (Method::DELETE, format!("clients/{client}"), None),
+                // The space is encoded here once, `Url::join` keeps the `%20` as it is.
+                Operation::AddHost { record } | Operation::DeleteHost { record } => {
+                    let method = if matches!(change.operation, Operation::AddHost { .. }) {
+                        Method::PUT
+                    } else {
+                        Method::DELETE
+                    };
+                    (method, host_path(record), None)
+                }
             };
             self.request(method, &path, Some(session), body.as_ref())
                 .await
                 .map_err(failed)?;
             done.push(change.description.clone());
         }
-        let left = plan_left(devices, &self.state(session).await?);
+        let left = plan_left(devices, &self.state(session).await?, self.dns_records);
         if left > 0 {
             return Err(format!(
                 "{}: {left} changes are still missing after applying, made: {}",
@@ -492,8 +626,8 @@ impl PiHole {
     }
 }
 
-fn plan_left(devices: &DeviceList, state: &PiHoleState) -> usize {
-    plan(devices, state).changes.len()
+fn plan_left(devices: &DeviceList, state: &PiHoleState, dns_records: bool) -> usize {
+    plan(devices, state, dns_records).changes.len()
 }
 
 /// The ids of group names, or the first name Pi-hole does not have.
@@ -517,7 +651,7 @@ fn text(value: &Value, key: &str) -> String {
         .to_owned()
 }
 
-fn parse_state(groups: &Value, clients: &Value) -> PiHoleState {
+fn parse_state(groups: &Value, clients: &Value, dns: &Value) -> PiHoleState {
     let list = |value: &Value, key: &str| -> Vec<Value> {
         value
             .get(key)
@@ -544,7 +678,20 @@ fn parse_state(groups: &Value, clients: &Value) -> PiHoleState {
                     .collect(),
             })
             .collect(),
+        hosts: parse_hosts(dns),
     }
+}
+
+/// The local DNS records of the answer of GET /api/config/dns/hosts, whitespace collapsed, case kept.
+fn parse_hosts(answer: &Value) -> Vec<String> {
+    answer
+        .pointer("/config/dns/hosts")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|record| record.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect()
 }
 
 /// The devices of the network table. Routed devices without a real MAC address are left out.

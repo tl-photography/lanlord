@@ -7,6 +7,10 @@ address, and a client for that address in `Default` and that group. Blocklists a
 devices. Clients lanlord adds have the comment `lanlord: <device>`. lanlord changes and removes only those. Groups are
 never deleted, other clients never touched: a device whose address already has another client is listed as left out.
 
+With `dns_records` on, every device with a fixed address gets a local DNS record "IP name" in lowercase. lanlord owns
+every record on the address of one of its devices or own clients and removes the ones no device needs, so Pi-hole
+stays clean. A name that Pi-hole already resolves to another address is left out with a note.
+
 Pi-hole has no rollback: lanlord makes the changes one by one, reads Pi-hole again and reports anything missing.
 
 "Report devices" adds the devices of Pi-hole's network table to a scan. Leave it off when Pi-hole runs in a container
