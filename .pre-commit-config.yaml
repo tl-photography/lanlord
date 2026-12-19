@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/trufflesecurity/trufflehog
-    rev: v3.99.8
+    rev: v3.100.1
     hooks:
       - id: trufflehog
 
@@ -24,7 +24,7 @@ repos:
       - id: actionlint-docker
 
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.15.1
+    rev: v2.16.1
     hooks:
       - id: hadolint-docker
 
