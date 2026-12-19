@@ -265,7 +265,7 @@ async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(
     if answer[0] != 0x40 || answer[2..4] != PACKET_ID.to_be_bytes() {
         return Err("the broker did not acknowledge the message".to_owned());
     }
-    // The message is delivered; a failed goodbye changes nothing.
+    // The message is delivered. A failed goodbye changes nothing.
     let _ = stream.write_all(&[0xe0, 0]).await;
     let _ = stream.shutdown().await;
     Ok(())

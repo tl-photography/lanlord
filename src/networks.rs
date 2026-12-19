@@ -64,7 +64,7 @@ pub struct Wifi<'a> {
     pub ssid: &'a str,
     /// The password.
     pub key: &'a str,
-    /// The bands it runs on; empty for all.
+    /// The bands it runs on, empty for all.
     pub bands: &'a [String],
 }
 
@@ -76,7 +76,7 @@ impl Wifi<'_> {
     }
 }
 
-/// The Wi-Fi of a group, if it has an SSID of its own. `passwords` holds the password per group name; without one
+/// The Wi-Fi of a group, if it has an SSID of its own. `passwords` holds the password per group name. Without one
 /// the Wi-Fi is left out and a note says why.
 pub fn wifi<'a, S: BuildHasher>(
     group: &'a Group,
@@ -118,7 +118,7 @@ pub struct Port<'a> {
     pub interface: &'a Interface,
     /// Its fixed address.
     pub ip: Ipv4Addr,
-    /// The group of the interface; `None` if that group does not exist.
+    /// The group of the interface, `None` if that group does not exist.
     pub group: Option<&'a Group>,
     /// The port.
     pub port: u16,

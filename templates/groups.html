@@ -6,7 +6,7 @@
 <p class="error" role="alert">{{ error }}</p>
 {% endif %}
 {% if groups.is_empty() %}
-<p class="notice">No groups yet. Every group is a VLAN; add one for each, for example LAN, IoT and guests.</p>
+<p class="notice">No groups yet. Every group is a VLAN. Add one for each, for example LAN, IoT and guests.</p>
 {% else %}
 <p><small>A network reaches only the internet and the DNS server, and the groups ticked under "Reachable from" may open connections into it. "Also reaches" opens single ports on devices elsewhere, like <code>Server:1883/tcp</code>, separated by commas.</small></p>
 {% for group in groups %}

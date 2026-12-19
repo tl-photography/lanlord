@@ -40,7 +40,7 @@ type LeaseState = (
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Largest answer that is read.
 pub(super) const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
-/// Lifetime of the rpcd session in seconds; one scan needs only a few.
+/// Lifetime of the rpcd session in seconds. One scan needs only a few.
 const SESSION_TIMEOUT: u64 = 60;
 /// Session id for the login call.
 const NO_SESSION: &str = "00000000000000000000000000000000";
@@ -365,7 +365,7 @@ impl OpenWrt {
         Ok(current)
     }
 
-    /// The Wi-Fi passwords of the groups with an SSID of their own, by group; unreadable files are left out.
+    /// The Wi-Fi passwords of the groups with an SSID of their own, by group. Unreadable files are left out.
     async fn wifi_passwords(&self, plan: &Plan) -> HashMap<String, String> {
         let mut passwords = HashMap::new();
         for group in plan.groups.iter().filter(|group| !group.ssid.is_empty()) {
@@ -652,7 +652,7 @@ pub(super) fn secure_url(name: &str, url: &str) -> Result<Url, Error> {
     Ok(endpoint)
 }
 
-/// Reads the password file; it must be readable for the owner only.
+/// Reads the password file. It must be readable for the owner only.
 pub(super) async fn read_password(path: &Path) -> Result<String, String> {
     let metadata = tokio::fs::metadata(path)
         .await
@@ -729,7 +729,7 @@ fn held_addresses(leases: &Value) -> HashMap<String, Ipv4Addr> {
         .collect()
 }
 
-/// Builds the observation from the leases, the static leases and the Wi-Fi stations. One entry per MAC address;
+/// Builds the observation from the leases, the static leases and the Wi-Fi stations. One entry per MAC address,
 /// a station adds its VLAN, a MAC that appears twice keeps its first entry.
 fn observation(leases: &Value, hosts: &Value, stations: &Value) -> Observation {
     let seen = leases
@@ -918,7 +918,7 @@ fn forwarding_table(bytes: &[u8]) -> Vec<(String, u16)> {
         .collect()
 }
 
-/// Adds the Wi-Fi clients; one without a DHCP lease, for example with a fixed address on the device, is present too.
+/// Adds the Wi-Fi clients. One without a DHCP lease, for example with a fixed address on the device, is present too.
 fn add_wifi(observation: &mut Observation, clients: Vec<String>) {
     for mac in clients {
         if observation.present.iter().all(|present| present.mac != mac) {

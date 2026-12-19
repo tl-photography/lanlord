@@ -244,7 +244,7 @@ async fn unreachable_devices_fail_quickly() {
 }
 
 /// A router like rpcd: uci changes are staged per session, `apply` commits them and keeps a snapshot until
-/// `confirm`, `rollback` restores it. `lose_changes` makes `apply` keep the old state; `deny` refuses one method.
+/// `confirm`, `rollback` restores it. `lose_changes` makes `apply` keep the old state, `deny` refuses one method.
 #[derive(Default)]
 struct FakeUci {
     committed: serde_json::Map<String, Value>,

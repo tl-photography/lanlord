@@ -35,7 +35,7 @@ pub struct Assigned {
 pub struct Observation {
     /// Devices on the network now.
     pub present: Vec<Present>,
-    /// What a system has configured for devices; `None` for a plugin that only reports.
+    /// What a system has configured for devices, `None` for a plugin that only reports.
     pub assigned: Option<Vec<Assigned>>,
     /// The entries only cover some devices and only say their VLAN, like the ports of one switch.
     pub partial: bool,

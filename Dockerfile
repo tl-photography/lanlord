@@ -12,7 +12,7 @@ COPY src ./src
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS build
-# release: thin LTO for every build; dist: full LTO for published releases.
+# release: thin LTO for every build, dist: full LTO for published releases.
 ARG PROFILE=release
 COPY --from=plan /src/recipe.json recipe.json
 COPY rust-toolchain.toml ./

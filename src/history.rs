@@ -1,5 +1,5 @@
 //! The change log: one line per change in `history.log` in the data directory, time in UTC and what changed,
-//! before and after. Only appended, never rewritten; readable for the owner only.
+//! before and after. Only appended, never rewritten, readable for the owner only.
 
 use std::fmt::Write as _;
 use std::fs::OpenOptions;

@@ -18,19 +18,19 @@ pub struct Group {
     pub name: String,
     /// VLAN id, 1 to 4094.
     pub vlan: u16,
-    /// The network of the VLAN, like `192.0.2.0/24`; empty if it is not set.
+    /// The network of the VLAN, like `192.0.2.0/24`, empty if it is not set.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub subnet: String,
     /// Text shown in the interface.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
-    /// A Wi-Fi network of its own, for devices that cannot use the main one; empty for none.
+    /// A Wi-Fi network of its own, for devices that cannot use the main one, empty for none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub ssid: String,
     /// File in the data directory with the password of `ssid`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub ssid_password_file: String,
-    /// The bands of its own Wi-Fi, `2g` and `5g`; empty for every radio.
+    /// The bands of its own Wi-Fi, `2g` and `5g`, empty for every radio.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ssid_bands: Vec<String>,
     /// Groups whose devices may open connections into this group, like `lan` for a smart home server.
@@ -115,13 +115,13 @@ impl Group {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    /// Group for devices that are not in the list; empty while there are no groups.
+    /// Group for devices that are not in the list, empty while there are no groups.
     #[serde(default)]
     pub default_group: String,
-    /// The plugin whose DNS service all networks use; empty for the router.
+    /// The plugin whose DNS service all networks use, empty for the router.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub dns_service: String,
-    /// The plugin whose DHCP service keeps the static leases; empty for the router.
+    /// The plugin whose DHCP service keeps the static leases, empty for the router.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub dhcp_service: String,
     /// All groups.

@@ -126,7 +126,7 @@ pluginSearch?.addEventListener("input", () => {
   }
 });
 
-// Number of open changes next to "Apply", like LuCI's unsaved changes; not on the apply page itself.
+// Number of open changes next to "Apply", like LuCI's unsaved changes, not on the apply page itself.
 const pendingBadge = document.getElementById("pending-count");
 if (pendingBadge && !document.querySelector('nav a[href="/apply"][aria-current]')) {
   fetch("/apply/count", { credentials: "same-origin" })
@@ -140,7 +140,7 @@ if (pendingBadge && !document.querySelector('nav a[href="/apply"][aria-current]'
     .catch(() => {});
 }
 
-// The log is in UTC; the page shows the time of the browser.
+// The log is in UTC. The page shows the time of the browser.
 document.querySelectorAll("time[datetime]").forEach((element) => {
   const time = new Date(element.dateTime.replace(" ", "T"));
   if (!Number.isNaN(time.getTime())) element.textContent = time.toLocaleString("sv-SE");

@@ -156,7 +156,7 @@ fn change(
     }
 }
 
-/// Adds a group; the first one becomes the default group.
+/// Adds a group. The first one becomes the default group.
 pub async fn create(State(state): State<AppState>, Form(form): Form<GroupForm>) -> Response {
     let Ok(vlan) = form.vlan.trim().parse::<u16>() else {
         return page(

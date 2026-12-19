@@ -1,6 +1,6 @@
 name: CodeQL
 
-# Security and quality queries for the Rust code and the workflows; results go to code scanning.
+# Security and quality queries for the Rust code and the workflows. Results go to code scanning.
 on:
   push:
     branches: [main]

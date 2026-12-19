@@ -72,7 +72,7 @@ impl Plugin for LeasesFile {
 }
 
 /// Parses dnsmasq lease lines: `<expiry> <mac> <ip> <hostname> <client id>`. Lines that do not fit, IPv6 leases
-/// and unusual MACs are skipped; `*` as host name means none.
+/// and unusual MACs are skipped. `*` as host name means none.
 fn parse(content: &str) -> Vec<Present> {
     content
         .lines()

@@ -68,7 +68,7 @@ const PENDING_LIFETIME: Duration = Duration::from_secs(30);
 /// Styles as a file, the Content Security Policy does not allow inline styles.
 const STYLE: &str = include_str!("../static/style.css");
 
-/// Drag and drop and the long-press menu; everything also works without it.
+/// Drag and drop and the long-press menu. Everything also works without it.
 const SCRIPT: &str = include_str!("../static/app.js");
 
 /// The logo, also used as icon.
@@ -314,7 +314,7 @@ pub fn app(state: AppState) -> Router {
             HeaderValue::from_static(value),
         ));
     }
-    // Only the logo and icon may be shown by other sites, for example a dashboard; everything else stays own.
+    // Only the logo and icon may be shown by other sites, for example a dashboard. Everything else is same-origin only.
     router.layer(SetResponseHeaderLayer::if_not_present(
         CROSS_ORIGIN_RESOURCE_POLICY,
         HeaderValue::from_static("same-origin"),

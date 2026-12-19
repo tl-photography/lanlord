@@ -122,7 +122,7 @@ struct EditPage {
     error: String,
     has_targets: bool,
     /// Machine names in use, offered in the form.
-    /// The name of the device being edited; empty for a new one.
+    /// The name of the device being edited, empty for a new one.
     original: String,
     /// The address is outside the subnet of the group.
     warning: String,
@@ -195,7 +195,7 @@ pub async fn create(State(state): State<AppState>, Form(form): Form<DeviceForm>)
     save(&state, None, form)
 }
 
-/// Changes a device; the name may change too.
+/// Changes a device. The name may change too.
 pub async fn update(
     State(state): State<AppState>,
     Path(name): Path<String>,
@@ -231,7 +231,7 @@ pub async fn move_device(
     save(&state, Some(&name), form)
 }
 
-/// Deletes a device or interface; its lease and client go with the next apply.
+/// Deletes a device or interface. Its lease and client go with the next apply.
 pub async fn delete(State(state): State<AppState>, Path(name): Path<String>) -> Response {
     let Ok(_guard) = state.inner.write_lock.lock() else {
         return server_error(&"device list lock poisoned");

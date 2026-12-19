@@ -80,7 +80,7 @@ pub async fn show(State(state): State<AppState>) -> Response {
     page(&state, StatusCode::OK, String::new())
 }
 
-/// Saves a change of the settings; `lines` says what goes into the history.
+/// Saves a change of the settings. `lines` says what goes into the history.
 fn change(
     state: &AppState,
     update: impl FnOnce(&mut Settings),
@@ -108,7 +108,7 @@ fn change(
     }
 }
 
-/// The switches of the overview form; an unticked one is not sent.
+/// The switches of the overview form. An unticked one is not sent.
 #[derive(Debug, Deserialize)]
 pub struct SettingsForm {
     #[serde(default)]
@@ -149,12 +149,12 @@ pub struct ServiceForm {
     service: String,
 }
 
-/// Chooses the DNS service of all networks; empty is the router.
+/// Chooses the DNS service of all networks, empty is the router.
 pub async fn dns(State(state): State<AppState>, Form(form): Form<ServiceForm>) -> Response {
     choose(&state, "dns", &form.service, |config| &mut config.dns_service)
 }
 
-/// Chooses the DHCP service that keeps the static leases; empty is the router.
+/// Chooses the DHCP service that keeps the static leases, empty is the router.
 pub async fn dhcp(State(state): State<AppState>, Form(form): Form<ServiceForm>) -> Response {
     choose(&state, "dhcp", &form.service, |config| &mut config.dhcp_service)
 }

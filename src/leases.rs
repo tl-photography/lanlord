@@ -290,7 +290,7 @@ pub fn plan<S: BuildHasher>(
             continue;
         }
         for other in others {
-            // Another device's own section with this MAC is that device's business; it is fixed with that device.
+            // Another device's own section with this MAC is that device's business. It is fixed with that device.
             if other.id.starts_with(OWN_PREFIX) {
                 continue;
             }

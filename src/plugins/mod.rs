@@ -26,7 +26,7 @@ use crate::notify::Notification;
 use crate::plan::Plan;
 use crate::preview::Preview;
 
-/// A future that a plugin returns; boxed, so plugins can be stored as trait objects.
+/// A future that a plugin returns, boxed so plugins can be stored as trait objects.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// One plugin instance.
@@ -41,7 +41,7 @@ pub trait Plugin: Send + Sync {
     fn is_target(&self) -> bool {
         false
     }
-    /// The changes a target would make for this plan; `None` if it has nothing to manage.
+    /// The changes a target would make for this plan, `None` if it has nothing to manage.
     fn plan(&self, _plan: Plan) -> BoxFuture<'_, Result<Option<Preview>, String>> {
         Box::pin(async { Ok(None) })
     }
@@ -57,13 +57,13 @@ pub trait Plugin: Send + Sync {
     fn notify(&self, _notification: Notification) -> BoxFuture<'_, Result<(), String>> {
         Box::pin(async { Err("this plugin does not send notifications".to_owned()) })
     }
-    /// Makes the changes, if they are still the ones with this digest; returns what was changed.
+    /// Makes the changes, if they are still the ones with this digest. Returns what was changed.
     fn apply(&self, _plan: Plan, _digest: String) -> BoxFuture<'_, Result<Vec<String>, String>> {
         Box::pin(async { Err("this plugin does not change anything".to_owned()) })
     }
 }
 
-/// What kind of value a setting holds; decides the input field and the check.
+/// What kind of value a setting holds. Decides the input field and the check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldKind {
     /// Text without spaces or control characters, for example a host or user name.
@@ -72,11 +72,11 @@ pub enum FieldKind {
     Url,
     /// A TCP port, 1 to 65535.
     Port,
-    /// A file name inside the data directory; no paths, so plugins cannot read files elsewhere.
+    /// A file name inside the data directory. No paths, so plugins cannot read files elsewhere.
     DataFile,
     /// A SHA-256 fingerprint: 64 hex digits, with or without colons.
     Fingerprint,
-    /// Yes or no, a checkbox; off when the form does not send it.
+    /// Yes or no, a checkbox, off when the form does not send it.
     Switch,
     /// The name of a device in the list, chosen from a dropdown.
     Device,
@@ -108,7 +108,7 @@ pub struct PluginType {
     pub title: &'static str,
     /// One sentence on what it does.
     pub description: &'static str,
-    /// Its settings; all are required.
+    /// Its settings. All are required.
     pub fields: &'static [Field],
     build: Constructor,
 }
@@ -187,7 +187,7 @@ pub fn is_data_file(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
 }
 
-/// The `[[plugin]]` tables of `lanlord.toml`; their fields depend on the type.
+/// The `[[plugin]]` tables of `lanlord.toml`. Their fields depend on the type.
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
@@ -206,7 +206,7 @@ pub struct Settings {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScanSettings {
-    /// Minutes between scans; 0 switches the background scan off.
+    /// Minutes between scans. 0 switches the background scan off.
     #[serde(default = "default_interval")]
     pub interval_minutes: u32,
     /// Whether changes made outside lanlord are undone automatically.
@@ -339,7 +339,7 @@ pub fn data_dir(settings_path: &Path) -> PathBuf {
         .map_or_else(PathBuf::new, Path::to_path_buf)
 }
 
-/// Builds one entry; `None` if it is disabled.
+/// Builds one entry, `None` if it is disabled.
 fn build_one(
     mut table: toml::Table,
     data_dir: &Path,

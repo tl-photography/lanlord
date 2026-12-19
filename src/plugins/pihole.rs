@@ -2,7 +2,7 @@
 //!
 //! As target, every lanlord group becomes a Pi-hole group, and every device with a fixed address becomes a Pi-hole
 //! client in the `Default` group and its own group, so blocklists can follow the groups. lanlord owns the clients
-//! whose comment starts with `lanlord: ` and leaves all others alone; groups are only added, never deleted, because
+//! whose comment starts with `lanlord: ` and leaves all others alone. Groups are only added, never deleted, because
 //! they may carry blocklist assignments. As source, Pi-hole's network table reports the devices it has seen.
 
 use std::collections::{BTreeSet, HashMap};
@@ -24,7 +24,7 @@ use crate::preview::{Preview, Step};
 const OWN_COMMENT: &str = "lanlord: ";
 /// Comment of the groups lanlord adds.
 const GROUP_COMMENT: &str = "lanlord group";
-/// Pi-hole's built-in group, id 0; every client lanlord adds stays in it.
+/// Pi-hole's built-in group, id 0. Every client lanlord adds stays in it.
 const DEFAULT_GROUP: &str = "Default";
 
 /// The type description for `lanlord.toml` and the web interface.
@@ -92,7 +92,7 @@ struct Settings {
 pub(crate) struct ClientEntry {
     /// IP address, subnet, MAC address or host name.
     pub client: String,
-    /// Comment; lanlord's own start with `lanlord: `.
+    /// Comment. lanlord's own start with `lanlord: `.
     pub comment: String,
     /// Group ids.
     pub groups: Vec<u64>,
@@ -107,7 +107,7 @@ pub(crate) struct PiHoleState {
     pub clients: Vec<ClientEntry>,
 }
 
-/// One change, with group names; the ids are looked up when it is made.
+/// One change, with group names. The ids are looked up when it is made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Operation {
     AddGroup {
@@ -278,7 +278,7 @@ pub struct PiHole {
     api: Url,
     password_file: PathBuf,
     client: Client,
-    /// Whether the network table is reported; behind Docker NAT it only holds virtual interfaces.
+    /// Whether the network table is reported. Behind Docker NAT it only holds virtual interfaces.
     report_devices: bool,
 }
 
@@ -421,7 +421,7 @@ impl PiHole {
     }
 
     /// Makes the changes in order: groups first, then the clients with the group ids Pi-hole gave them. Pi-hole has
-    /// no rollback; lanlord reads it again afterwards and reports what is missing.
+    /// no rollback. lanlord reads it again afterwards and reports what is missing.
     async fn write_in(
         &self,
         session: &str,
@@ -442,7 +442,7 @@ impl PiHole {
                 if done.is_empty() {
                     error
                 } else {
-                    format!("{error}; made before: {}", done.join("; "))
+                    format!("{error}, made before: {}", done.join("; "))
                 }
             };
             let (method, path, body) = match &change.operation {
@@ -483,7 +483,7 @@ impl PiHole {
         let left = plan_left(devices, &self.state(session).await?);
         if left > 0 {
             return Err(format!(
-                "{}: {left} changes are still missing after applying; made: {}",
+                "{}: {left} changes are still missing after applying, made: {}",
                 self.name,
                 done.join("; ")
             ));
@@ -547,7 +547,7 @@ fn parse_state(groups: &Value, clients: &Value) -> PiHoleState {
     }
 }
 
-/// The devices of the network table; routed devices without a real MAC address are left out.
+/// The devices of the network table. Routed devices without a real MAC address are left out.
 fn observation(devices: &Value) -> Observation {
     let seen = devices
         .get("devices")

@@ -61,7 +61,7 @@ impl ApplyPage {
     }
 }
 
-/// The enabled plugins that apply changes; `None` if the plugin lock is poisoned.
+/// The enabled plugins that apply changes, `None` if the plugin lock is poisoned.
 fn targets(state: &AppState) -> Option<Vec<Arc<dyn Plugin>>> {
     let plugins = state.inner.plugins.read().ok()?;
     Some(
@@ -173,7 +173,7 @@ fn count_changes(results: &[Result<Option<Preview>, String>]) -> usize {
         .sum()
 }
 
-/// How many changes the targets would make, as JSON for the badge in the top bar; cached for a short time.
+/// How many changes the targets would make, as JSON for the badge in the top bar, cached for a short time.
 pub async fn count(State(state): State<AppState>) -> Response {
     if let Some(changes) = state.pending() {
         return count_json(changes);
@@ -203,7 +203,7 @@ pub async fn list(State(state): State<AppState>) -> Response {
     page(&state, String::new(), String::new()).await
 }
 
-/// Applies the changes of one target, if they are still the ones shown; logs the result and returns it as text.
+/// Applies the changes of one target, if they are still the ones shown. Logs the result and returns it as text.
 pub(crate) async fn apply_target(
     state: &AppState,
     plugin: &dyn Plugin,
@@ -233,7 +233,7 @@ pub(crate) async fn apply_target(
         }
         Err(_) => {
             let error = format!(
-                "{name}: no answer within {} s; unconfirmed changes are undone by the router",
+                "{name}: no answer within {} s, unconfirmed changes are undone by the router",
                 APPLY_TIMEOUT.as_secs()
             );
             tracing::warn!("{error}");
@@ -262,7 +262,7 @@ pub async fn apply(
     }
 }
 
-/// Applies every target the form has a digest for, one after the other; a failed target does not stop the others.
+/// Applies every target the form has a digest for, one after the other. A failed target does not stop the others.
 pub async fn apply_all(State(state): State<AppState>, Form(form): Form<HashMap<String, String>>) -> Response {
     let Some(active) = targets(&state) else {
         return server_error(&"plugin lock poisoned");

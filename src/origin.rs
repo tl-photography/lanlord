@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Response};
 
 /// Checks that a request comes from a page of the same origin.
 ///
-/// Browsers send `Sec-Fetch-Site` on every request; if it is there, it must be `same-origin`. Older browsers
+/// Browsers send `Sec-Fetch-Site` on every request. If it is there, it must be `same-origin`. Older browsers
 /// only send `Origin`, which then must match the `Host` header.
 #[must_use]
 pub fn is_same_origin(headers: &HeaderMap) -> bool {
