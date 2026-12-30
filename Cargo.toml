@@ -24,7 +24,7 @@ toml = "1.2.0"
 tower-http = { version = "0.7.1", features = ["set-header"] }
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
-rpassword = "7.5.4"
+rpassword = "8.0.0"
 argon2 = "0.6.0"
 base64 = "0.23"
 russh = { version = "0.65.1", default-features = false, features = ["ring"] }
